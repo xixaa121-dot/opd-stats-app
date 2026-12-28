@@ -1,0 +1,16 @@
+{
+  "name": "opd-stats-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OPD Patient Statistics Web Application for HIS_V3_9 (SQL Server 2005)",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "node server/src/index.js",
+    "dev:server": "node --watch server/src/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "verify:db": "node server/scripts/verify-db.js",
+    "verify:truth": "node server/scripts/verify-ground-truth.js",
+    "verify:excel": "node server/scripts/verify-excel-export.js"
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "ancIcdPrefixes": ["Z34", "Z35", "Z36", "O"],
+  "departments": [
+    {
+      "key": "anaesthesiology",
+      "name": "Anaesthesiology",
+      "shortName": "Anaesth.",
+      "order": 1,
+      "alwaysShow": true,
+      "excelHeaderFill": "FFD99694",
+      "excelAltFill": "FFF2DCDB",
+      "badgeColor": "#b91c1c",
+      "patterns": ["ANAESTH", "ANESTH"]
+    },
+    {
+      "key": "general_surgery",
+      "name": "General Surgery",
+      "shortName": "Gen. Surgery",
+      "order": 2,
+      "alwaysShow": true,
+      "excelHeaderFill": "FF8EB4E3",
+      "excelAltFill": "FFC6D9F1",
+      "badgeColor": "#1d4ed8",
+      "patterns": ["GENERAL SURG", "SURGEON"],
+      "excludePatterns": ["ORTHO", "NEURO", "PLASTIC", "E\\.N\\.T", "E\\. N\\. T", "ENT"]
+    },
+    {
+      "key": "internal_medicine",
+      "name": "Internal Medicine (Physician)",
+      "shortName": "Internal Med",
+      "order": 3,
+      "alwaysShow": true,
+      "excelHeaderFill": "FFC3D69B",
+      "excelAltFill": "FFEBF1DE",
+      "badgeColor": "#4d7c0f",
+      "patterns": ["PHYSICIAN"]
+    },
+    {
+      "key": "obgyn_anc",
+      "name": "Obstetrics & gynaecology-ANC",
+      "shortName": "OB/GYN ANC",
+      "order": 4,
+      "alwaysShow": true,
+      "excelHeaderFill": "FFB3A2C7",
+      "excelAltFill": "FFE6E0EC",
+      "badgeColor": "#7e22ce",
+      "isAncSplit": "anc",
+      "patterns": ["GYN", "OBSTETRIC"]
+    },
+    {
+      "key": "obgyn_other",
+      "name": "Obstetrics & gynaecology-other gynae",
+      "shortName": "OB/GYN Other",
+      "order": 5,
+      "alwaysShow": true,
+      "excelHeaderFill": "FF93CDDD",
+      "excelAltFill": "FFDBEEF4",
+      "badgeColor": "#0e7490",
+      "isAncSplit": "other",
+      "patterns": ["GYN", "OBSTETRIC"]
+    },
+    {
+      "key": "paediatrics",
+      "name": "Paediatrics",
+      "shortName": "Paediatrics",
+      "order": 6,
+      "alwaysShow": true,
+      "excelHeaderFill": "FFFAC090",
+      "excelAltFill": "FFFDEADA",
+      "badgeColor": "#c2410c",
+      "patterns": ["PAEDIAT", "PEDIAT"]
+    },
+    {
+      "key": "general_medicine",
+      "name": "General Medicine",
+      "shortName": "Gen. Medicine",
+      "order": 7,
+      "alwaysShow": true,
+      "excelHeaderFill": "FFC4BD97",
+      "excelAltFill": "FFDDD9C3",
+      "badgeColor": "#854d0e",
+      "patterns": ["MEDICAL OFFICER", "MEDICAL OFIICER", "GENERAL PRACTITIONER", "^MEDICAL$"]
+    },
+    {
+      "key": "dental",
+      "name": "Dental",
+      "shortName": "Dental",
+      "order": 8,
+      "alwaysShow": true,
+      "excelHeaderFill": "FF808080",
+      "excelAltFill": "FFD9D9D9",
+      "badgeColor": "#475569",
+      "patterns": ["DENT", "DENIST", "PROSTHOD"]
+    },
+    {
+      "key": "scan",
+      "name": "Scan",
+      "shortName": "Scan",
+      "order": 9,
+      "alwaysShow": true,
+      "excelHeaderFill": "FF00B050",
+      "excelAltFill": "FFD7E4BD",
+      "badgeColor": "#15803d",
+      "patterns": ["RADIOLOG"]
+    },
+    {
+      "key": "ortho",
+      "name": "Ortho",
+      "shortName": "Ortho",
+      "order": 10,
+      "alwaysShow": true,
+      "excelHeaderFill": "FF558ED5",
+      "excelAltFill": "FFC6D9F1",
+      "badgeColor": "#2563eb",
+      "patterns": ["ORTHO"]
+    },
+    {
+      "key": "ophthalmologist",
+      "name": "Ophthalmologist",
+      "shortName": "Ophthalm.",
+      "order": 11,
+      "alwaysShow": true,
+      "excelHeaderFill": "FF604A7B",
+      "excelAltFill": "FFCCC1DA",
+      "badgeColor": "#6d28d9",
+      "patterns": ["OPHTHALM", "OPTOMETR"]
+    },
+    {
+      "key": "physiotherapist",
+      "name": "Physiotherapist",
+      "shortName": "Physio",
+      "order": 12,
+      "alwaysShow": false,
+      "excelHeaderFill": "FF31859C",
+      "excelAltFill": "FFDBEEF4",
+      "badgeColor": "#0369a1",
+      "patterns": ["PHYSIOTHERAP"]
+    },
+    {
+      "key": "psychiatrist",
+      "name": "Psychiatrist",
+      "shortName": "Psychiatry",
+      "order": 13,
+      "alwaysShow": false,
+      "excelHeaderFill": "FF595959",
+      "excelAltFill": "FFD9D9D9",
+      "badgeColor": "#334155",
+      "patterns": ["PSYCHIAT", "PHYCHIAT"]
+    },
+    {
+      "key": "speech",
+      "name": "Speech",
+      "shortName": "Speech",
+      "order": 14,
+      "alwaysShow": false,
+      "excelHeaderFill": "FF95B3D7",
+      "excelAltFill": "FFDCE6F2",
+      "badgeColor": "#0f766e",
+      "patterns": ["SPEECH"]
+    },
+    {
+      "key": "dermatologist",
+      "name": "Dermatologist",
+      "shortName": "Derm.",
+      "order": 15,
+      "alwaysShow": false,
+      "excelHeaderFill": "FF20D020",
+      "excelAltFill": "FFD7E4BD",
+      "badgeColor": "#16a34a",
+      "patterns": ["DERMATOLOG"]
+    },
+    {
+      "key": "ent",
+      "name": "ENT",
+      "shortName": "ENT",
+      "order": 16,
+      "alwaysShow": false,
+      "excelHeaderFill": "FF6699FF",
+      "excelAltFill": "FFC6D9F1",
+      "badgeColor": "#3b82f6",
+      "patterns": ["E\\.N\\.T", "E\\. N\\. T", "\\bENT\\b"]
+    },
+    {
+      "key": "urologist",
+      "name": "Urologist",
+      "shortName": "Urology",
+      "order": 17,
+      "alwaysShow": false,
+      "excelHeaderFill": "FFFFFF99",
+      "excelAltFill": "FFFFFFCC",
+      "badgeColor": "#a16207",
+      "patterns": ["UROLOG"]
+    },
+    {
+      "key": "rheumatologist",
+      "name": "Rheumatologist",
+      "shortName": "Rheumat.",
+      "order": 18,
+      "alwaysShow": false,
+      "excelHeaderFill": "FFCC99FF",
+      "excelAltFill": "FFEEE0FF",
+      "badgeColor": "#9333ea",
+      "patterns": ["RHEUMATOLOG"]
+    },
+    {
+      "key": "neurology",
+      "name": "Neurology",
+      "shortName": "Neuro",
+      "order": 19,
+      "alwaysShow": false,
+      "excelHeaderFill": "FF8064A2",
+      "excelAltFill": "FFE4DFEC",
+      "badgeColor": "#581c87",
+      "patterns": ["NEURO", "NEIROLOG"]
+    }
+  ],
+  "doctorOverrides": {}
+}

@@ -1,0 +1,35 @@
+# OPD Patient Statistics (`HIS_V3_9`)
+
+Read-only web reporting application for Outpatient Department (OPD) consultation statistics backed by Microsoft SQL Server 2005 (`HIS_V3_9`).
+
+## Features
+
+- **Daily Report:** Single-day consultation matrix across all active departments × 10 age bands (Male/Female), Children (0–14) vs. Adults (15+) KPIs, doctor breakdown, and A4 landscape print/PDF view.
+- **Monthly Report:** Daily volume chart, Monthly Summary Matrix, expandable Day-by-Day Grid (Days 1–31), and `.xlsx` export.
+- **Yearly Report:** 12-month trend & top-department charts, month-by-month department totals, full yearly age/sex matrix across all active departments, and full multi-sheet `OPD_Total_YYYY.xlsx` export with live recalculating Excel formulas.
+- **Mapping Settings:** Manage `mpInfo.MPDesig` department rules, per-doctor overrides, and OB/GYN ANC ICD-10 prefix classification (`Z34`, `Z35`, `Z36`, `O`) without editing code.
+
+## Setup
+
+1. Copy `.env.example` to `.env` and fill in your read-only SQL Server credentials:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Install dependencies and build the frontend:
+   ```powershell
+   npm run install:all
+   npm run build
+   ```
+3. Start the server (default `http://localhost:8080`):
+   ```powershell
+   npm start
+   ```
+   Or double-click `start-opd-app.bat` on Windows.
+
+## Verification Scripts
+
+```powershell
+npm run verify:db      # Check read-only MSSQL 2005 connectivity & query speed
+npm run verify:truth   # Validate Jan 15 & full-year invariants
+npm run verify:excel   # Generate and validate multi-sheet .xlsx formulas
+```
