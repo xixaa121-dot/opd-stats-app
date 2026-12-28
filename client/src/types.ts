@@ -165,6 +165,19 @@ export interface MappingConfig {
   doctorOverrides: Record<string, string>;
 }
 
+export type UserRole = 'admin' | 'staff';
+
+export interface AppUser {
+  id: string;
+  username: string;
+  fullName: string;
+  role: UserRole;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt: string | null;
+}
+
 export interface DoctorMappingRow {
   docId: string;
   name: string;

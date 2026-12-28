@@ -5,6 +5,9 @@ import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import apiRouter from './routes/api.js';
+import authRouter from './routes/auth.js';
+import { attachUser } from './middleware/auth.js';
+import { ensureSeedUsers } from './services/authService.js';
 import { closePool } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -12,13 +15,17 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+ensureSeedUsers();
+
 const app = express();
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '2mb' }));
+app.use(attachUser);
 
+app.use('/api/auth', authRouter);
 app.use('/api', apiRouter);
 
 const clientDistPath = path.resolve(__dirname, '../../client/dist');

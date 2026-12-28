@@ -13,10 +13,11 @@ import {
   buildYearlyWorkbookBuffer
 } from '../services/excelExportService.js';
 import { pad2 } from '../constants.js';
+import { requireAdmin, requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-router.get('/health', async (_req, res) => {
+router.get('/health', requireAuth, async (_req, res) => {
   try {
     const info = await getHealthInfo();
     res.json({ ok: true, ...info });
@@ -25,7 +26,7 @@ router.get('/health', async (_req, res) => {
   }
 });
 
-router.get('/opd/daily', async (req, res) => {
+router.get('/opd/daily', requireAuth, async (req, res) => {
   try {
     const date = String(req.query.date || new Date().toISOString().slice(0, 10));
     const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
@@ -36,7 +37,7 @@ router.get('/opd/daily', async (req, res) => {
   }
 });
 
-router.get('/opd/monthly', async (req, res) => {
+router.get('/opd/monthly', requireAuth, async (req, res) => {
   try {
     const now = new Date();
     const year = Number(req.query.year || now.getFullYear());
@@ -49,7 +50,7 @@ router.get('/opd/monthly', async (req, res) => {
   }
 });
 
-router.get('/opd/yearly', async (req, res) => {
+router.get('/opd/yearly', requireAuth, async (req, res) => {
   try {
     const now = new Date();
     const year = Number(req.query.year || now.getFullYear());
@@ -63,7 +64,7 @@ router.get('/opd/yearly', async (req, res) => {
   }
 });
 
-router.get('/export/yearly', async (req, res) => {
+router.get('/export/yearly', requireAuth, async (req, res) => {
   try {
     const now = new Date();
     const year = Number(req.query.year || now.getFullYear());
@@ -79,7 +80,7 @@ router.get('/export/yearly', async (req, res) => {
   }
 });
 
-router.get('/export/monthly', async (req, res) => {
+router.get('/export/monthly', requireAuth, async (req, res) => {
   try {
     const now = new Date();
     const year = Number(req.query.year || now.getFullYear());
@@ -96,7 +97,7 @@ router.get('/export/monthly', async (req, res) => {
   }
 });
 
-router.get('/doctors', async (req, res) => {
+router.get('/doctors', requireAdmin, async (req, res) => {
   try {
     const now = new Date();
     const year = Number(req.query.year || now.getFullYear());
@@ -107,7 +108,7 @@ router.get('/doctors', async (req, res) => {
   }
 });
 
-router.get('/config/mappings', (_req, res) => {
+router.get('/config/mappings', requireAdmin, (_req, res) => {
   try {
     res.json(loadMappingConfig(true));
   } catch (err) {
@@ -115,7 +116,7 @@ router.get('/config/mappings', (_req, res) => {
   }
 });
 
-router.put('/config/mappings', (req, res) => {
+router.put('/config/mappings', requireAdmin, (req, res) => {
   try {
     const saved = saveMappingConfig(req.body);
     clearReportCache();

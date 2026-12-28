@@ -1,14 +1,28 @@
 import type {
+  AppUser,
   DailyReportResponse,
   DoctorMappingRow,
   HealthInfo,
   MappingConfig,
   MonthlyReportResponse,
+  UserRole,
   YearlyReportResponse
 } from './types';
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  unauthorizedHandler = fn;
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit, suppressUnauth = false): Promise<T> {
+  const res = await fetch(url, {
+    credentials: 'include',
+    ...init
+  });
+  if (res.status === 401 && !suppressUnauth && unauthorizedHandler) {
+    unauthorizedHandler();
+  }
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -21,6 +35,87 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
   return res.json() as Promise<T>;
 }
+
+// --- Auth ---
+
+export async function getCurrentUser(): Promise<AppUser | null> {
+  try {
+    const res = await fetchJson<{ authenticated: boolean; user: AppUser }>('/api/auth/me', undefined, true);
+    return res.authenticated ? res.user : null;
+  } catch {
+    return null;
+  }
+}
+
+export function login(username: string, password: string): Promise<{ ok: boolean; user: AppUser }> {
+  return fetchJson<{ ok: boolean; user: AppUser }>(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    },
+    true
+  );
+}
+
+export function logout(): Promise<{ ok: boolean }> {
+  return fetchJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }, true);
+}
+
+export function changeOwnPassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean; user: AppUser }> {
+  return fetchJson<{ ok: boolean; user: AppUser }>('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword })
+  });
+}
+
+// --- Admin User Management ---
+
+export function listUsers(): Promise<{ users: AppUser[] }> {
+  return fetchJson<{ users: AppUser[] }>('/api/auth/users');
+}
+
+export function createUser(payload: {
+  username: string;
+  fullName: string;
+  role: UserRole;
+  password: string;
+}): Promise<{ ok: boolean; user: AppUser }> {
+  return fetchJson<{ ok: boolean; user: AppUser }>('/api/auth/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateUser(
+  id: string,
+  payload: { fullName?: string; role?: UserRole; active?: boolean }
+): Promise<{ ok: boolean; user: AppUser }> {
+  return fetchJson<{ ok: boolean; user: AppUser }>(`/api/auth/users/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function resetUserPassword(id: string, newPassword: string): Promise<{ ok: boolean; user: AppUser }> {
+  return fetchJson<{ ok: boolean; user: AppUser }>(`/api/auth/users/${encodeURIComponent(id)}/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newPassword })
+  });
+}
+
+export function deleteUser(id: string): Promise<{ ok: boolean; deleted: boolean; id: string }> {
+  return fetchJson<{ ok: boolean; deleted: boolean; id: string }>(`/api/auth/users/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+}
+
+// --- OPD Reports ---
 
 export function getHealth(): Promise<HealthInfo> {
   return fetchJson<HealthInfo>('/api/health');

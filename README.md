@@ -7,7 +7,15 @@ Read-only web reporting application for Outpatient Department (OPD) consultation
 - **Daily Report:** Single-day consultation matrix across all active departments × 10 age bands (Male/Female), Children (0–14) vs. Adults (15+) KPIs, doctor breakdown, and A4 landscape print/PDF view.
 - **Monthly Report:** Daily volume chart, Monthly Summary Matrix, expandable Day-by-Day Grid (Days 1–31), and `.xlsx` export.
 - **Yearly Report:** 12-month trend & top-department charts, month-by-month department totals, full yearly age/sex matrix across all active departments, and full multi-sheet `OPD_Total_YYYY.xlsx` export with live recalculating Excel formulas.
-- **Mapping Settings:** Manage `mpInfo.MPDesig` department rules, per-doctor overrides, and OB/GYN ANC ICD-10 prefix classification (`Z34`, `Z35`, `Z36`, `O`) without editing code.
+- **Mapping Settings (Admin):** Manage `mpInfo.MPDesig` department rules, per-doctor overrides, and OB/GYN ANC ICD-10 prefix classification (`Z34`, `Z35`, `Z36`, `O`) without editing code.
+- **Role-Based Access Control (Admin & OPD Staff):** Salted `scrypt` password authentication with signed `HttpOnly` session cookies, an Admin **User Management** panel to create/manage staff accounts, and self-service password updates.
+
+## Default Accounts (Seeded on First Start)
+
+Accounts are stored locally in `server/data/users.json` (gitignored). Change both default passwords right after signing in:
+
+- **Admin:** `admin` / `Admin@2026` (full access: reports, Excel exports, Mapping Settings, User Management)
+- **OPD Staff:** `opdstaff` / `Opd@2026` (view/print Daily, Monthly & Yearly reports + Excel exports)
 
 ## Setup
 
