@@ -67,9 +67,13 @@ function addCountToMatrix(mat, ageBandKey, sex, count) {
   mat.total += count;
 }
 
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
 /**
- * Fetches pre-aggregated consultation rows from HIS_V3_9 for [startStr, endStr).
- * Uses @MinCaseID..@MaxCaseID scoping + WITH (NOLOCK) for sub-second performance on SQL Server 2005.
+ * Fetches pre-aggregated CONSULTED visits (CalledStatus = 2 ONLY; excludes Missed=3, Called=1, Waiting=0)
+ * from dbo.qWaitingTokens for [startStr, endStr), joined with ptInfo, mpInfo, and scoped CaseDetail/Diagnosis for OB/GYN ANC.
  */
 async function fetchAggregatedRows(startStr, endStr) {
   const pool = await getPool();
@@ -93,54 +97,51 @@ async function fetchAggregatedRows(startStr, endStr) {
     DECLARE @MinCaseID INT, @MaxCaseID INT;
     SELECT @MinCaseID = MIN(CaseID), @MaxCaseID = MAX(CaseID)
     FROM dbo.CaseDetail WITH (NOLOCK)
-    WHERE ConsultDate >= @StartDT AND ConsultDate < @EndDT;
+    WHERE ConsultDate >= DATEADD(DAY, -1, @StartDT) AND ConsultDate < DATEADD(DAY, 2, @EndDT);
 
-    IF @MinCaseID IS NULL
-    BEGIN
-      SELECT
-        CAST(0 AS INT) AS MonthNum,
-        CAST(0 AS INT) AS DayNum,
-        CAST('' AS VARCHAR(25)) AS DocId,
-        CAST('' AS VARCHAR(100)) AS MPName,
-        CAST('' AS VARCHAR(100)) AS MPDesig,
-        CAST('M' AS NVARCHAR(1)) AS Sex,
-        CAST(0 AS INT) AS AgeYears,
-        CAST(0 AS INT) AS IsAncCase,
-        CAST(0 AS INT) AS VisitCount
-      WHERE 1 = 0;
-      RETURN;
-    END;
-
-    WITH AncCases AS (
-      SELECT DISTINCT d.CaseId
-      FROM dbo.CaseDetailDiagnosis d WITH (NOLOCK)
-      WHERE d.CaseId BETWEEN @MinCaseID AND @MaxCaseID
-        AND (${ancCondition})
+    WITH AncByPtDocDay AS (
+      SELECT DISTINCT
+        c.HospNo,
+        LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId,
+        CONVERT(VARCHAR(10), c.ConsultDate, 120) AS ConsultDay
+      FROM dbo.CaseDetail c WITH (NOLOCK)
+      LEFT JOIN dbo.CaseDetailDiagnosis d WITH (NOLOCK)
+        ON d.CaseId = c.CaseID AND d.CaseId BETWEEN @MinCaseID AND @MaxCaseID
+      WHERE @MinCaseID IS NOT NULL
+        AND c.CaseID BETWEEN @MinCaseID AND @MaxCaseID
+        AND (ISNULL(c.IsANC, 0) = 1 OR (${ancCondition}))
     )
     SELECT
-      MONTH(c.ConsultDate) AS MonthNum,
-      DAY(c.ConsultDate)   AS DayNum,
-      LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId,
+      MONTH(q.generatedTime) AS MonthNum,
+      DAY(q.generatedTime)   AS DayNum,
+      LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS DocId,
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown Doctor)'))) AS MPName,
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS MPDesig,
       UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))) AS Sex,
-      dbo.fnCalAge(p.DOB, c.ConsultDate) AS AgeYears,
-      CASE WHEN ISNULL(c.IsANC, 0) = 1 OR a.CaseId IS NOT NULL THEN 1 ELSE 0 END AS IsAncCase,
+      dbo.fnCalAge(p.DOB, q.generatedTime) AS AgeYears,
+      CASE WHEN a.HospNo IS NOT NULL THEN 1 ELSE 0 END AS IsAncCase,
       COUNT(*) AS VisitCount
-    FROM dbo.CaseDetail c WITH (NOLOCK)
-    INNER JOIN dbo.ptInfo p WITH (NOLOCK) ON c.HospNo = p.ptIdxNo
-    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON c.DocId = m.MPID
-    LEFT JOIN AncCases a ON a.CaseId = c.CaseID
-    WHERE c.ConsultDate >= @StartDT AND c.ConsultDate < @EndDT
+    FROM dbo.qWaitingTokens q WITH (NOLOCK)
+    INNER JOIN dbo.ptInfo p WITH (NOLOCK) ON q.HospNo = p.ptIdxNo
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON q.Doctor = m.MPID
+    LEFT JOIN AncByPtDocDay a
+      ON a.HospNo = q.HospNo
+      AND a.DocId = LTRIM(RTRIM(ISNULL(q.Doctor, '')))
+      AND a.ConsultDay = CONVERT(VARCHAR(10), q.generatedTime, 120)
+    WHERE q.generatedTime >= @StartDT
+      AND q.generatedTime < @EndDT
+      AND q.CalledStatus = 2
+      AND q.HospNo > 0
+      AND q.Canceled_Date IS NULL
     GROUP BY
-      MONTH(c.ConsultDate),
-      DAY(c.ConsultDate),
-      LTRIM(RTRIM(ISNULL(c.DocId, ''))),
+      MONTH(q.generatedTime),
+      DAY(q.generatedTime),
+      LTRIM(RTRIM(ISNULL(q.Doctor, ''))),
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown Doctor)'))),
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))),
       UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))),
-      dbo.fnCalAge(p.DOB, c.ConsultDate),
-      CASE WHEN ISNULL(c.IsANC, 0) = 1 OR a.CaseId IS NOT NULL THEN 1 ELSE 0 END;
+      dbo.fnCalAge(p.DOB, q.generatedTime),
+      CASE WHEN a.HospNo IS NOT NULL THEN 1 ELSE 0 END;
   `;
 
   const result = await req.query(query);
@@ -241,7 +242,7 @@ export async function getDailyReport(dateStr, forceRefresh = false) {
   const rows = await fetchAggregatedRows(startStr, endStr);
   const summary = buildSummaryFromRows(rows, true);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDateStr();
   const payload = {
     date: dateStr,
     year: y,
@@ -470,16 +471,20 @@ export async function getDoctorsForYear(year) {
     SET @EndDT   = CONVERT(DATETIME, @EndDate, 120);
 
     SELECT
-      LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS docId,
+      LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS docId,
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown)'))) AS name,
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS designation,
       ISNULL(m.MPIsActive, 0) AS isActive,
       COUNT(*) AS visits
-    FROM dbo.CaseDetail c WITH (NOLOCK)
-    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON c.DocId = m.MPID
-    WHERE c.ConsultDate >= @StartDT AND c.ConsultDate < @EndDT
+    FROM dbo.qWaitingTokens q WITH (NOLOCK)
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON q.Doctor = m.MPID
+    WHERE q.generatedTime >= @StartDT
+      AND q.generatedTime < @EndDT
+      AND q.CalledStatus = 2
+      AND q.HospNo > 0
+      AND q.Canceled_Date IS NULL
     GROUP BY
-      LTRIM(RTRIM(ISNULL(c.DocId, ''))),
+      LTRIM(RTRIM(ISNULL(q.Doctor, ''))),
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown)'))),
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))),
       ISNULL(m.MPIsActive, 0)

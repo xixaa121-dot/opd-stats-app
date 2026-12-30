@@ -37,9 +37,10 @@ async function main() {
   assert.strictEqual(staffLogin.data.user.role, 'staff');
   const staffCookie = staffLogin.cookie;
 
-  const staffDaily = await req('/api/opd/daily?date=2026-01-15', { cookie: staffCookie });
+  const staffDaily = await req('/api/opd/daily?date=2026-12-29', { cookie: staffCookie });
   assert.strictEqual(staffDaily.status, 200);
-  assert.strictEqual(staffDaily.data.totals.total, 77);
+  const gm = staffDaily.data.departments.find((d) => d.key === 'general_medicine');
+  assert.strictEqual(gm?.total, 19, `Expected 19 Consulted Medical Officer visits on 2026-12-29, got ${gm?.total}`);
 
   const staffExport = await req('/api/export/monthly?year=2026&month=12', { cookie: staffCookie });
   assert.strictEqual(staffExport.status, 200);

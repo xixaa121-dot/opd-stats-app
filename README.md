@@ -4,6 +4,7 @@ Read-only web reporting application for Outpatient Department (OPD) consultation
 
 ## Features
 
+- **Consulted-Only Counting:** Counts strictly `Consulted` (`qWaitingTokens.CalledStatus = 2`) outpatient visits — automatically excluding `Missed` (`3`), `Called` (`1`), `Waiting` (`0`), and canceled entries, while using `CaseDetail`/`CaseDetailDiagnosis` for OB/GYN ANC classification.
 - **Daily Report:** Single-day consultation matrix across all active departments × 10 age bands (Male/Female), Children (0–14) vs. Adults (15+) KPIs, doctor breakdown, and A4 landscape print/PDF view.
 - **Monthly Report:** Daily volume chart, Monthly Summary Matrix, expandable Day-by-Day Grid (Days 1–31), and `.xlsx` export.
 - **Yearly Report:** 12-month trend & top-department charts, month-by-month department totals, full yearly age/sex matrix across all active departments, and full multi-sheet `OPD_Total_YYYY.xlsx` export with live recalculating Excel formulas.

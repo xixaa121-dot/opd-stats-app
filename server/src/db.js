@@ -65,18 +65,24 @@ export async function getHealthInfo() {
     SELECT
       @@VERSION AS sqlVersion,
       DB_NAME() AS dbName,
-      MIN(ConsultDate) AS minConsultDate,
-      MAX(CASE WHEN ConsultDate <= DATEADD(DAY, 1, GETDATE()) THEN ConsultDate ELSE NULL END) AS maxConsultDate,
+      MIN(generatedTime) AS minConsultDate,
+      MAX(CASE WHEN generatedTime <= DATEADD(DAY, 1, GETDATE()) THEN generatedTime ELSE NULL END) AS maxConsultDate,
       COUNT(*) AS totalCases
-    FROM dbo.CaseDetail WITH (NOLOCK)
+    FROM dbo.qWaitingTokens WITH (NOLOCK)
+    WHERE CalledStatus = 2
+      AND HospNo > 0
+      AND Canceled_Date IS NULL
   `);
   const row = res.recordset[0] || {};
   const yearsRes = await pool.request().query(`
-    SELECT DISTINCT YEAR(ConsultDate) AS Yr
-    FROM dbo.CaseDetail WITH (NOLOCK)
-    WHERE ConsultDate IS NOT NULL
-      AND YEAR(ConsultDate) >= 2005
-      AND YEAR(ConsultDate) <= YEAR(GETDATE())
+    SELECT DISTINCT YEAR(generatedTime) AS Yr
+    FROM dbo.qWaitingTokens WITH (NOLOCK)
+    WHERE CalledStatus = 2
+      AND HospNo > 0
+      AND Canceled_Date IS NULL
+      AND generatedTime IS NOT NULL
+      AND YEAR(generatedTime) >= 2005
+      AND YEAR(generatedTime) <= YEAR(GETDATE())
     ORDER BY Yr DESC
   `);
   return {
