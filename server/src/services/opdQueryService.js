@@ -73,7 +73,8 @@ function localDateStr(d = new Date()) {
 
 /**
  * Fetches pre-aggregated CONSULTED visits (CalledStatus = 2 ONLY; excludes Missed=3, Called=1, Waiting=0)
- * from dbo.qWaitingTokens for [startStr, endStr), joined with ptInfo, mpInfo, and scoped CaseDetail/Diagnosis for OB/GYN ANC.
+ * from dbo.qWaitingTokens for [startStr, endStr), deduplicated to 1 visit per (Patient, Doctor, Day)
+ * while still counting each different doctor a patient visits on the same day.
  */
 async function fetchAggregatedRows(startStr, endStr) {
   const pool = await getPool();
@@ -120,7 +121,7 @@ async function fetchAggregatedRows(startStr, endStr) {
       UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))) AS Sex,
       dbo.fnCalAge(p.DOB, q.generatedTime) AS AgeYears,
       CASE WHEN a.HospNo IS NOT NULL THEN 1 ELSE 0 END AS IsAncCase,
-      COUNT(*) AS VisitCount
+      COUNT(DISTINCT q.HospNo) AS VisitCount
     FROM dbo.qWaitingTokens q WITH (NOLOCK)
     INNER JOIN dbo.ptInfo p WITH (NOLOCK) ON q.HospNo = p.ptIdxNo
     LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON q.Doctor = m.MPID
@@ -475,7 +476,7 @@ export async function getDoctorsForYear(year) {
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown)'))) AS name,
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS designation,
       ISNULL(m.MPIsActive, 0) AS isActive,
-      COUNT(*) AS visits
+      COUNT(DISTINCT CONVERT(VARCHAR(10), q.generatedTime, 120) + '_' + CAST(q.HospNo AS VARCHAR(20))) AS visits
     FROM dbo.qWaitingTokens q WITH (NOLOCK)
     LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON q.Doctor = m.MPID
     WHERE q.generatedTime >= @StartDT
@@ -488,7 +489,7 @@ export async function getDoctorsForYear(year) {
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown)'))),
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))),
       ISNULL(m.MPIsActive, 0)
-    ORDER BY COUNT(*) DESC
+    ORDER BY visits DESC
   `);
 
   const allDepts = getOrderedDepartments(true);

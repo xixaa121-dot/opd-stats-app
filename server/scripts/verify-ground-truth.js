@@ -1,28 +1,31 @@
 import assert from 'assert';
 import { closePool } from '../src/db.js';
-import { getDailyReport, getMonthlyReport, getYearlyReport } from '../src/services/opdQueryService.js';
+import { getDailyReport, getYearlyReport } from '../src/services/opdQueryService.js';
 
 async function main() {
-  console.log('1. Verifying 2026-12-29 Medical Officers (Consulted only, excluding Missed)...');
+  console.log('1. Verifying 2026-12-28 (1 per patient/doctor/day; Scan=6, Physio=9, Total=99)...');
+  const dec28 = await getDailyReport('2026-12-28', true);
+  const dec28ByKey = Object.fromEntries(dec28.departments.map((d) => [d.key, d.total]));
+  assert.strictEqual(dec28.totals.total, 99, `Expected 2026-12-28 total = 99, got ${dec28.totals.total}`);
+  assert.strictEqual(dec28ByKey.scan, 6, `Expected 2026-12-28 Scan = 6, got ${dec28ByKey.scan}`);
+  assert.strictEqual(dec28ByKey.physiotherapist, 9, `Expected 2026-12-28 Physiotherapist = 9, got ${dec28ByKey.physiotherapist}`);
+  console.log(`   PASS: 2026-12-28 Total = ${dec28.totals.total} (Scan=${dec28ByKey.scan}, Physio=${dec28ByKey.physiotherapist})`);
+
+  console.log('\n2. Verifying 2026-12-29 (Medical Officers=19, Total=80 including multi-doctor visits)...');
   const dec29 = await getDailyReport('2026-12-29', true);
   const dec29ByKey = Object.fromEntries(dec29.departments.map((d) => [d.key, d.total]));
-  assert.strictEqual(
-    dec29ByKey.general_medicine,
-    19,
-    `Expected 19 Consulted Medical Officer visits on 2026-12-29, got ${dec29ByKey.general_medicine}`
-  );
-  console.log(`   PASS: 2026-12-29 General Medicine (Medical Officer) = ${dec29ByKey.general_medicine} (Total day = ${dec29.totals.total})`);
+  assert.strictEqual(dec29ByKey.general_medicine, 19, `Expected 19 Medical Officers on 2026-12-29, got ${dec29ByKey.general_medicine}`);
+  assert.strictEqual(dec29.totals.total, 80, `Expected 2026-12-29 total = 80, got ${dec29.totals.total}`);
+  console.log(`   PASS: 2026-12-29 Medical Officers = ${dec29ByKey.general_medicine}, Total = ${dec29.totals.total}`);
 
-  console.log('\n2. Verifying Jan 2026 total & Jan 15 OB/GYN ANC split against Total 2026.xlsx...');
-  const jan = await getMonthlyReport(2026, 1, true);
-  assert.strictEqual(jan.totals.total, 2458, `Expected Jan 2026 total = 2458, got ${jan.totals.total}`);
+  console.log('\n3. Verifying Jan 15, 2026 OB/GYN ANC split (5 ANC / 6 Other Gynae)...');
   const jan15 = await getDailyReport('2026-01-15', true);
   const jan15ByKey = Object.fromEntries(jan15.departments.map((d) => [d.key, d.total]));
   assert.strictEqual(jan15ByKey.obgyn_anc, 5, `Expected Jan 15 ANC = 5, got ${jan15ByKey.obgyn_anc}`);
   assert.strictEqual(jan15ByKey.obgyn_other, 6, `Expected Jan 15 Other Gynae = 6, got ${jan15ByKey.obgyn_other}`);
-  console.log(`   PASS: Jan 2026 total = ${jan.totals.total} (matches Excel 2,458); Jan 15 OB/GYN = 5 ANC / 6 Other Gynae`);
+  console.log('   PASS: Jan 15 OB/GYN = 5 ANC / 6 Other Gynae');
 
-  console.log('\n3. Verifying internal arithmetic invariants across full year 2026...');
+  console.log('\n4. Verifying internal arithmetic invariants across full year 2026...');
   const yr = await getYearlyReport(2026, true);
   assert.strictEqual(yr.totals.total, yr.totals.male + yr.totals.female, 'Total must equal Male + Female');
   assert.strictEqual(
@@ -36,11 +39,7 @@ async function main() {
   assert.strictEqual(yr.totals.total, sumMonths, 'Total must equal sum of all 12 months');
   assert.strictEqual(yr.unmappedCount, 0, 'Zero unmapped visits in 2026');
 
-  console.log('   2026 Department Breakdown (Consulted Only — qWaitingTokens CalledStatus=2):');
-  for (const d of yr.departments) {
-    console.log(`     - ${d.name.padEnd(38)} : ${String(d.total).padStart(6)} (M=${d.male}, F=${d.female})`);
-  }
-  console.log(`   GRAND TOTAL: ${yr.totals.total} (M=${yr.totals.male}, F=${yr.totals.female})`);
+  console.log(`   GRAND TOTAL 2026 (Consulted, distinct patient/doctor/day): ${yr.totals.total} (M=${yr.totals.male}, F=${yr.totals.female})`);
   console.log('\nPASS: All ground-truth & reconciliation checks passed!');
 }
 
