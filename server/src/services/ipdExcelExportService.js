@@ -41,7 +41,7 @@ function styleCell(
  */
 export async function buildIpdWorkbookBuffer(report) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'OPD & IPD Patient Statistics App';
+  wb.creator = 'Tha Atoll Hospital — OPD & IPD Statistics';
   wb.created = new Date();
 
   // =========================================================================
@@ -58,7 +58,7 @@ export async function buildIpdWorkbookBuffer(report) {
 
   // Title banner
   ws1.mergeCells('A1:E1');
-  ws1.getCell('A1').value = `INPATIENT (IPD) ADMISSION REPORT — ${report.periodLabel.toUpperCase()}`;
+  ws1.getCell('A1').value = `THA ATOLL HOSPITAL — INPATIENT (IPD) ADMISSION REPORT (${report.periodLabel.toUpperCase()})`;
   styleCell(ws1.getCell('A1'), { fill: 'FF0F172A', fontColor: 'FFFFFFFF', bold: true, size: 12, align: 'left' });
   ws1.getRow(1).height = 24;
 
@@ -240,7 +240,7 @@ export async function buildIpdWorkbookBuffer(report) {
   }
 
   ws2.mergeCells(1, 1, 1, totalCols);
-  ws2.getCell(1, 1).value = `INPATIENT ADMISSIONS — SPECIALTY × AGE GROUP MATRIX (${report.periodLabel.toUpperCase()})`;
+  ws2.getCell(1, 1).value = `THA ATOLL HOSPITAL — IPD SPECIALTY × AGE GROUP MATRIX (${report.periodLabel.toUpperCase()})`;
   styleCell(ws2.getCell(1, 1), { fill: 'FF0F172A', fontColor: 'FFFFFFFF', bold: true, size: 11, align: 'left' });
 
   ws2.mergeCells('A3:A4');
@@ -363,7 +363,7 @@ export async function buildIpdWorkbookBuffer(report) {
 
   let r3 = 1;
   ws3.mergeCells('A1:E1');
-  ws3.getCell('A1').value = `INPATIENT BREAKDOWN BY WARD, OUTCOME & ADMITTING DOCTOR — ${report.periodLabel.toUpperCase()}`;
+  ws3.getCell('A1').value = `THA ATOLL HOSPITAL — IPD WARD, OUTCOME & DOCTOR BREAKDOWN (${report.periodLabel.toUpperCase()})`;
   styleCell(ws3.getCell('A1'), { fill: 'FF0F172A', fontColor: 'FFFFFFFF', bold: true, size: 11, align: 'left' });
 
   const writeSimpleTable = (title, headers, items, rowMapper) => {

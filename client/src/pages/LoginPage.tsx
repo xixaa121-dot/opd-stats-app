@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Activity, Eye, EyeOff, Lock, LogIn, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogIn, User } from 'lucide-react';
 import { login } from '../api';
 import type { AppUser } from '../types';
 
@@ -32,13 +32,18 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         <div className="bg-slate-900 px-6 py-6 text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center">
-              <Activity className="w-6 h-6 text-teal-300" />
+          <div className="flex items-center gap-3.5">
+            <div className="w-14 h-14 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-sm">
+              <img
+                src="/hospital-logo.jpg"
+                alt="Tha Atoll Hospital Logo"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight">OPD Patient Statistics</h1>
-              <p className="text-xs text-slate-400">HIS V 3.9 Live Consultation Reporting</p>
+              <h1 className="text-lg font-bold tracking-tight">Tha Atoll Hospital</h1>
+              <p className="text-xs text-teal-300 font-medium">OPD &amp; Inpatient Statistics</p>
+              <p className="text-[11px] text-slate-400">HIS V 3.9 Live Reporting</p>
             </div>
           </div>
         </div>

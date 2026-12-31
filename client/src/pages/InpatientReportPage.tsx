@@ -142,10 +142,16 @@ export function InpatientReportPage({
     <div className="space-y-4">
       {/* Print header */}
       <div className="hidden print-only mb-3 border-b border-slate-400 pb-2">
-        <h1 className="text-lg font-bold">Inpatient (IPD) Admission Statistics Report</h1>
-        <p className="text-xs text-slate-600">
-          Period: {data?.periodLabel || ''} ({data?.startDate} to {data?.endDate}) · Source: HIS_V3_9 (tblIPDAdmission)
-        </p>
+        <div className="flex items-center gap-3">
+          <img src="/hospital-logo.jpg" alt="Tha Atoll Hospital Logo" className="w-12 h-12 object-contain" />
+          <div>
+            <div className="text-sm font-bold uppercase tracking-wide text-slate-700">Tha Atoll Hospital</div>
+            <h1 className="text-lg font-bold">Inpatient (IPD) Admission Statistics Report</h1>
+            <p className="text-xs text-slate-600">
+              Period: {data?.periodLabel || ''} ({data?.startDate} to {data?.endDate}) · Source: HIS_V3_9 (tblIPDAdmission)
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Header + Controls */}

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity,
   BarChart3,
   BedDouble,
   CalendarDays,
@@ -112,13 +111,17 @@ export function App() {
       <header className="no-print bg-slate-900 text-white shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-teal-500/20 border border-teal-400/40 flex items-center justify-center">
-              <Activity className="w-5 h-5 text-teal-300" />
+            <div className="w-10 h-10 rounded-lg bg-white p-0.5 flex items-center justify-center shrink-0 shadow-xs">
+              <img
+                src="/hospital-logo.jpg"
+                alt="Tha Atoll Hospital Logo"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
-              <h1 className="text-base font-bold tracking-tight">OPD &amp; Inpatient Statistics</h1>
+              <h1 className="text-base font-bold tracking-tight">Tha Atoll Hospital</h1>
               <p className="text-[11px] text-slate-400">
-                Live OPD Consultation &amp; IPD Admission Census · HIS V 3.9 Read-Only Reporting
+                OPD &amp; Inpatient Statistics · HIS V 3.9 Read-Only Reporting
               </p>
             </div>
           </div>
