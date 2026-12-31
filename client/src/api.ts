@@ -5,6 +5,8 @@ import type {
   HealthInfo,
   MappingConfig,
   MonthlyReportResponse,
+  NotificationItem,
+  NotificationsResponse,
   UserRole,
   YearlyReportResponse
 } from './types';
@@ -155,4 +157,29 @@ export function getYearlyExportUrl(year: number, refresh = false): string {
 
 export function getMonthlyExportUrl(year: number, month: number, refresh = false): string {
   return `/api/export/monthly?year=${year}&month=${month}${refresh ? '&refresh=1' : ''}`;
+}
+
+// --- Daily 11:30 PM Notifications ---
+
+export function getNotifications(): Promise<NotificationsResponse> {
+  return fetchJson<NotificationsResponse>('/api/notifications');
+}
+
+export function markNotificationRead(id: string): Promise<{ ok: boolean; notification: NotificationItem }> {
+  return fetchJson<{ ok: boolean; notification: NotificationItem }>(
+    `/api/notifications/${encodeURIComponent(id)}/read`,
+    { method: 'POST' }
+  );
+}
+
+export function markAllNotificationsRead(): Promise<{ ok: boolean }> {
+  return fetchJson<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' });
+}
+
+export function runNotificationCheck(date?: string): Promise<{ ok: boolean; notification: NotificationItem }> {
+  return fetchJson<{ ok: boolean; notification: NotificationItem }>('/api/notifications/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(date ? { date } : {})
+  });
 }

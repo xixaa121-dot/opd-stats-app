@@ -12,6 +12,12 @@ import {
   buildMonthlyWorkbookBuffer,
   buildYearlyWorkbookBuffer
 } from '../services/excelExportService.js';
+import {
+  listNotificationsForUser,
+  markAllNotificationsRead,
+  markNotificationRead,
+  runDailyNotificationCheck
+} from '../services/notificationService.js';
 import { pad2 } from '../constants.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 
@@ -121,6 +127,43 @@ router.put('/config/mappings', requireAdmin, (req, res) => {
     const saved = saveMappingConfig(req.body);
     clearReportCache();
     res.json({ ok: true, config: saved });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// --- Daily 11:30 PM Notifications ---
+
+router.get('/notifications', requireAuth, (req, res) => {
+  try {
+    res.json(listNotificationsForUser(req.user.id));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/notifications/:id/read', requireAuth, (req, res) => {
+  try {
+    const item = markNotificationRead(req.params.id, req.user.id);
+    res.json({ ok: true, notification: item });
+  } catch (err) {
+    res.status(404).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/notifications/read-all', requireAuth, (req, res) => {
+  try {
+    res.json(markAllNotificationsRead(req.user.id));
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/notifications/run', requireAdmin, async (req, res) => {
+  try {
+    const date = req.body?.date ? String(req.body.date) : undefined;
+    const snapshot = await runDailyNotificationCheck(date, 'manual');
+    res.status(201).json({ ok: true, notification: snapshot });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

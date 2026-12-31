@@ -21,6 +21,7 @@ import { YearlyReportPage } from './pages/YearlyReportPage';
 import { MappingSettingsPage } from './pages/MappingSettingsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
+import { NotificationBell } from './components/NotificationBell';
 
 type TabKey = 'daily' | 'monthly' | 'yearly' | 'settings' | 'users';
 
@@ -30,6 +31,7 @@ export function App() {
   const [tab, setTab] = useState<TabKey>('daily');
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [showChangePw, setShowChangePw] = useState(false);
+  const [jumpDate, setJumpDate] = useState<string | null>(null);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -148,6 +150,14 @@ export function App() {
               </span>
             </div>
 
+            <NotificationBell
+              isAdmin={isAdmin}
+              onOpenDate={(dt) => {
+                setJumpDate(dt);
+                setTab('daily');
+              }}
+            />
+
             <button
               type="button"
               onClick={() => setShowChangePw(true)}
@@ -196,7 +206,12 @@ export function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 py-5">
-        {tab === 'daily' && <DailyReportPage key={maxDateStr} defaultDate={maxDateStr} />}
+        {tab === 'daily' && (
+          <DailyReportPage
+            key={jumpDate || maxDateStr}
+            defaultDate={jumpDate || maxDateStr}
+          />
+        )}
         {tab === 'monthly' && (
           <MonthlyReportPage
             key={`${defaultYear}-${defaultMonth}`}

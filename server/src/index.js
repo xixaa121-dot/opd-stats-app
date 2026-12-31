@@ -8,6 +8,10 @@ import apiRouter from './routes/api.js';
 import authRouter from './routes/auth.js';
 import { attachUser } from './middleware/auth.js';
 import { ensureSeedUsers } from './services/authService.js';
+import {
+  startDailyNotificationScheduler,
+  stopDailyNotificationScheduler
+} from './services/notificationService.js';
 import { closePool } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -39,10 +43,12 @@ if (fs.existsSync(clientDistPath)) {
 
 const server = app.listen(PORT, HOST, () => {
   console.log(`[OPD Stats] Server running at http://localhost:${PORT} (bound to ${HOST})`);
+  startDailyNotificationScheduler();
 });
 
 async function shutdown() {
   console.log('\n[OPD Stats] Shutting down...');
+  stopDailyNotificationScheduler();
   server.close(async () => {
     await closePool();
     process.exit(0);

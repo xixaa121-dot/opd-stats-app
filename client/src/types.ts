@@ -98,6 +98,25 @@ export interface UnconsultedCaseEntry {
   createdAt: string;
 }
 
+export interface NotificationItem {
+  id: string;
+  date: string;
+  triggeredAt: string;
+  triggerType: 'scheduled' | 'manual';
+  missingCount: number;
+  unconsultedCount: number;
+  totalPending: number;
+  missingCaseEntries: MissingCaseEntry[];
+  unconsultedCaseEntries: UnconsultedCaseEntry[];
+  isRead: boolean;
+}
+
+export interface NotificationsResponse {
+  scheduleTime: string;
+  unreadCount: number;
+  notifications: NotificationItem[];
+}
+
 export interface DailyReportResponse {
   date: string;
   year: number;

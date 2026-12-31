@@ -712,6 +712,12 @@ export async function getYearlyReport(year, forceRefresh = false) {
   return { ...payload, fromCache: false };
 }
 
+export {
+  fetchMissingCaseEntriesForDay,
+  fetchUnconsultedCaseEntriesForDay,
+  localDateStr
+};
+
 export async function getDoctorsForYear(year) {
   const y = Number(year);
   const startStr = `${y}-01-01 00:00:00`;
