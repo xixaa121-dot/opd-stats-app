@@ -14,6 +14,8 @@ import {
 } from '../services/excelExportService.js';
 import { getIpdAdmissionReport } from '../services/ipdQueryService.js';
 import { buildIpdWorkbookBuffer } from '../services/ipdExcelExportService.js';
+import { clearForeignCache, getForeignPatientReport } from '../services/foreignQueryService.js';
+import { buildForeignWorkbookBuffer } from '../services/foreignExcelExportService.js';
 import {
   listNotificationsForUser,
   markAllNotificationsRead,
@@ -128,6 +130,7 @@ router.put('/config/mappings', requireAdmin, (req, res) => {
   try {
     const saved = saveMappingConfig(req.body);
     clearReportCache();
+    clearForeignCache();
     res.json({ ok: true, config: saved });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
@@ -174,6 +177,52 @@ router.get('/ipd/export', requireAuth, async (req, res) => {
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="IPD_Admissions_${data.fileSlug}.xlsx"`);
+    res.send(Buffer.from(buffer));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Foreign Patients Reports (No Age Grouping — Male / Female / Total & Specialties) ---
+
+router.get('/foreign/report', requireAuth, async (req, res) => {
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const data = await getForeignPatientReport(
+      {
+        mode: req.query.mode,
+        date: req.query.date,
+        year: req.query.year,
+        month: req.query.month,
+        startDate: req.query.startDate,
+        endDate: req.query.endDate
+      },
+      refresh
+    );
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/foreign/export', requireAuth, async (req, res) => {
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const data = await getForeignPatientReport(
+      {
+        mode: req.query.mode,
+        date: req.query.date,
+        year: req.query.year,
+        month: req.query.month,
+        startDate: req.query.startDate,
+        endDate: req.query.endDate
+      },
+      refresh
+    );
+    const buffer = await buildForeignWorkbookBuffer(data);
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Foreign_Patients_${data.fileSlug}.xlsx"`);
     res.send(Buffer.from(buffer));
   } catch (err) {
     res.status(500).json({ error: err.message });

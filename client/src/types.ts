@@ -319,3 +319,60 @@ export interface IpdReportResponse {
   doctors: IpdDoctorSummary[];
   trendSeries: IpdTrendPoint[];
 }
+
+// --- Foreign Patients Report Types (No Age Grouping — Male / Female / Total & Specialties) ---
+
+export interface SexTotalSummary {
+  male: number;
+  female: number;
+  total: number;
+}
+
+export interface ForeignSpecialtyRow extends SexTotalSummary {
+  key: string;
+  name: string;
+  shortName: string;
+  order: number;
+  badgeColor: string;
+}
+
+export interface ForeignNationalityRow {
+  country: string;
+  opdMale: number;
+  opdFemale: number;
+  opdTotal: number;
+  ipdMale: number;
+  ipdFemale: number;
+  ipdTotal: number;
+}
+
+export interface ForeignTrendPoint {
+  key: string;
+  label: string;
+  subLabel: string;
+  opdMale: number;
+  opdFemale: number;
+  opdTotal: number;
+  ipdMale: number;
+  ipdFemale: number;
+  ipdTotal: number;
+}
+
+export interface ForeignReportResponse {
+  mode: IpdMode;
+  periodLabel: string;
+  fileSlug: string;
+  startDate: string;
+  endDate: string;
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  generatedAt: string;
+  fromCache?: boolean;
+  opdTotals: SexTotalSummary;
+  ipdTotals: SexTotalSummary;
+  opdSpecialties: ForeignSpecialtyRow[];
+  ipdSpecialties: ForeignSpecialtyRow[];
+  nationalities: ForeignNationalityRow[];
+  trendSeries: ForeignTrendPoint[];
+}

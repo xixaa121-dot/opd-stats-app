@@ -2,6 +2,7 @@ import type {
   AppUser,
   DailyReportResponse,
   DoctorMappingRow,
+  ForeignReportResponse,
   HealthInfo,
   IpdMode,
   IpdReportResponse,
@@ -198,6 +199,16 @@ export function getIpdReport(params: IpdQueryParams): Promise<IpdReportResponse>
 
 export function getIpdExportUrl(params: IpdQueryParams): string {
   return `/api/ipd/export?${buildIpdQueryString(params)}`;
+}
+
+// --- Foreign Patients Reports ---
+
+export function getForeignReport(params: IpdQueryParams): Promise<ForeignReportResponse> {
+  return fetchJson<ForeignReportResponse>(`/api/foreign/report?${buildIpdQueryString(params)}`);
+}
+
+export function getForeignExportUrl(params: IpdQueryParams): string {
+  return `/api/foreign/export?${buildIpdQueryString(params)}`;
 }
 
 // --- Daily 11:30 PM Notifications ---

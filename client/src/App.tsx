@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarRange,
   Database,
+  Globe,
   KeyRound,
   LogOut,
   Settings2,
@@ -19,12 +20,13 @@ import { DailyReportPage } from './pages/DailyReportPage';
 import { MonthlyReportPage } from './pages/MonthlyReportPage';
 import { YearlyReportPage } from './pages/YearlyReportPage';
 import { InpatientReportPage } from './pages/InpatientReportPage';
+import { ForeignPatientsReportPage } from './pages/ForeignPatientsReportPage';
 import { MappingSettingsPage } from './pages/MappingSettingsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { NotificationBell } from './components/NotificationBell';
 
-type TabKey = 'daily' | 'monthly' | 'yearly' | 'inpatient' | 'settings' | 'users';
+type TabKey = 'daily' | 'monthly' | 'yearly' | 'inpatient' | 'foreign' | 'settings' | 'users';
 
 export function App() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -95,11 +97,12 @@ export function App() {
     : availableYears;
 
   const isAdmin = user.role === 'admin';
-  const tabs: { key: TabKey; label: string; icon: typeof CalendarDays; adminOnly?: boolean; accent?: 'indigo' }[] = [
+  const tabs: { key: TabKey; label: string; icon: typeof CalendarDays; adminOnly?: boolean; accent?: 'indigo' | 'amber' }[] = [
     { key: 'daily', label: 'OPD Daily', icon: CalendarDays },
     { key: 'monthly', label: 'OPD Monthly', icon: CalendarRange },
     { key: 'yearly', label: 'OPD Yearly', icon: BarChart3 },
     { key: 'inpatient', label: 'Inpatient (IPD)', icon: BedDouble, accent: 'indigo' },
+    { key: 'foreign', label: 'Foreign Patients', icon: Globe, accent: 'amber' },
     { key: 'settings', label: 'Mapping Settings', icon: Settings2, adminOnly: true },
     { key: 'users', label: 'User Management', icon: Users, adminOnly: true }
   ];
@@ -202,6 +205,8 @@ export function App() {
             const activeClasses =
               t.accent === 'indigo'
                 ? 'border-indigo-400 text-indigo-300 bg-slate-800/60'
+                : t.accent === 'amber'
+                ? 'border-amber-400 text-amber-300 bg-slate-800/60'
                 : 'border-teal-400 text-teal-300 bg-slate-800/60';
             return (
               <div key={t.key} className="flex items-center">
@@ -220,7 +225,7 @@ export function App() {
                   <Icon className="w-4 h-4" />
                   {t.label}
                 </button>
-                {t.key === 'inpatient' && isAdmin && (
+                {t.key === 'foreign' && isAdmin && (
                   <span className="h-5 w-px bg-slate-700 mx-1.5" aria-hidden="true" />
                 )}
               </div>
@@ -259,6 +264,15 @@ export function App() {
             defaultDate={maxAdmitDateStr}
             defaultYear={ipdDefaultYear || 2026}
             defaultMonth={ipdDefaultMonth || 12}
+          />
+        )}
+        {tab === 'foreign' && (
+          <ForeignPatientsReportPage
+            key={`foreign-${maxDateStr}`}
+            availableYears={availableYears}
+            defaultDate={maxDateStr}
+            defaultYear={defaultYear || 2026}
+            defaultMonth={defaultMonth || 12}
           />
         )}
         {tab === 'settings' && isAdmin && (

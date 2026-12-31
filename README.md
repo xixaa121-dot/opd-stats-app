@@ -1,4 +1,4 @@
-# OPD & Inpatient (IPD) Patient Statistics (`HIS_V3_9`)
+# Tha Atoll Hospital — OPD & Inpatient Statistics (`HIS_V3_9`)
 
 Read-only web reporting application for Outpatient Department (OPD) consultation statistics and Inpatient (IPD) admission statistics backed by Microsoft SQL Server 2005 (`HIS_V3_9`).
 
@@ -10,6 +10,7 @@ Read-only web reporting application for Outpatient Department (OPD) consultation
   - **Admissions by Age Group (Male / Female / Total)** across the exact same 10 age groups (`<1`, `1–4`, `5–9`, `10–14`, `15–17`, `18–24`, `25–34`, `35–49`, `50–64`, `65+`) plus Children (`0–14`) and Adults (`15+`) subtotals.
   - **Admissions Under Specialty (Male / Female / Total)** grouped by HIS `AdmitedUnder` (`tblIPDTypeOfAdmission.TypeOfAdmission`, merging duplicate `TypeId` entries cleanly).
   - **Specialty × Age Group Matrix (M/F)**, visual stacked bar charts, period trend chart, Ward/Outcome/Admitting Doctor breakdowns, Print/PDF, and multi-sheet `.xlsx` export (`IPD_Admissions_<period>.xlsx`) with live formulas.
+- **Foreign Patients Report:** Separate report for foreign patients (`ptInfo.RegAtoll = 23` / `FOREIGN`, no age grouping — strictly **Male / Female / Total & Specialties**) supporting **Daily**, **Monthly**, **Yearly**, and **Custom Date Range** periods across both **Foreign OPD Specialties** and **Foreign IPD Admissions**, plus a **Nationality / Country** breakdown, Print/PDF, and `.xlsx` export (`Foreign_Patients_<period>.xlsx`).
 - **Mapping Settings (Admin):** Manage `mpInfo.MPDesig` department rules, per-doctor overrides, and OB/GYN ANC ICD-10 prefix classification (`Z34`, `Z35`, `Z36`, `O`) without editing code.
 - **Role-Based Access Control (Admin & OPD Staff):** Salted `scrypt` password authentication with signed `HttpOnly` session cookies, an Admin **User Management** panel to create/manage staff accounts, and self-service password updates.
 
@@ -43,5 +44,6 @@ Accounts are stored locally in `server/data/users.json` (gitignored). Change bot
 npm run verify:db      # Check read-only MSSQL 2005 connectivity & query speed
 npm run verify:truth   # Validate Jan 15 & full-year OPD invariants
 npm run verify:ipd     # Validate Daily/Monthly/Yearly/Range IPD admissions & Excel export
+npm run verify:foreign # Validate Daily/Monthly/Yearly Foreign OPD/IPD totals & Excel export
 npm run verify:excel   # Generate and validate multi-sheet OPD .xlsx formulas
 ```
