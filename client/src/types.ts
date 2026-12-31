@@ -60,6 +60,24 @@ export interface HealthInfo {
   error?: string;
 }
 
+export interface MissingCaseEntry {
+  tokenId: number;
+  tokenNo: number;
+  hospNo: number;
+  patientName: string;
+  sex: string;
+  ageYears: number;
+  docId: string;
+  doctorName: string;
+  designation: string;
+  departmentKey: string;
+  departmentName: string;
+  billId: number;
+  generatedTime: string;
+  consultedBy: string;
+  consultedAt: string;
+}
+
 export interface DailyReportResponse {
   date: string;
   year: number;
@@ -72,6 +90,7 @@ export interface DailyReportResponse {
   departments: DepartmentSummary[];
   doctors: DoctorBreakdown[];
   unmappedCount: number;
+  missingCaseEntries?: MissingCaseEntry[];
 }
 
 export interface DailySeriesItem {

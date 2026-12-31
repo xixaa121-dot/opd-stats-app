@@ -149,6 +149,105 @@ async function fetchAggregatedRows(startStr, endStr) {
   return result.recordset || [];
 }
 
+/**
+ * Finds Consulted (CalledStatus = 2) visits for a single day [startStr, endStr)
+ * that do NOT have a matching CaseDetail entry saved for that patient + doctor on that day.
+ */
+async function fetchMissingCaseEntriesForDay(startStr, endStr) {
+  const pool = await getPool();
+  const req = pool.request();
+  req.input('StartDate', sql.VarChar(25), startStr);
+  req.input('EndDate', sql.VarChar(25), endStr);
+
+  const query = `
+    DECLARE @StartDT DATETIME, @EndDT DATETIME;
+    SET @StartDT = CONVERT(DATETIME, @StartDate, 120);
+    SET @EndDT   = CONVERT(DATETIME, @EndDate, 120);
+
+    DECLARE @MinCaseID INT, @MaxCaseID INT;
+    SELECT @MinCaseID = MIN(CaseID), @MaxCaseID = MAX(CaseID)
+    FROM dbo.CaseDetail WITH (NOLOCK)
+    WHERE ConsultDate >= @StartDT AND ConsultDate < @EndDT;
+
+    WITH DayCases AS (
+      SELECT DISTINCT
+        c.HospNo,
+        LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId
+      FROM dbo.CaseDetail c WITH (NOLOCK)
+      WHERE @MinCaseID IS NOT NULL
+        AND c.CaseID BETWEEN @MinCaseID AND @MaxCaseID
+        AND c.ConsultDate >= @StartDT AND c.ConsultDate < @EndDT
+    ),
+    ConsultedPerPtDoc AS (
+      SELECT
+        q.HospNo,
+        LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS DocId,
+        MIN(q.Id) AS TokenId,
+        MIN(q.Token) AS TokenNo,
+        MIN(q.generatedTime) AS GeneratedTime,
+        MAX(q.BillId) AS BillId,
+        MAX(q.Updated_User) AS ConsultedBy,
+        MAX(q.Updated_Date) AS ConsultedAt
+      FROM dbo.qWaitingTokens q WITH (NOLOCK)
+      WHERE q.generatedTime >= @StartDT
+        AND q.generatedTime < @EndDT
+        AND q.CalledStatus = 2
+        AND q.HospNo > 0
+        AND q.Canceled_Date IS NULL
+      GROUP BY q.HospNo, LTRIM(RTRIM(ISNULL(q.Doctor, '')))
+    )
+    SELECT
+      q.TokenId,
+      q.TokenNo,
+      q.HospNo,
+      LTRIM(RTRIM(ISNULL(p.ptName, ''))) AS PatientName,
+      UPPER(LTRIM(RTRIM(ISNULL(p.Sex, '')))) AS Sex,
+      dbo.fnCalAge(p.DOB, q.GeneratedTime) AS AgeYears,
+      q.DocId,
+      LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown Doctor)'))) AS DoctorName,
+      LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS Designation,
+      q.BillId,
+      q.GeneratedTime,
+      q.ConsultedBy,
+      q.ConsultedAt
+    FROM ConsultedPerPtDoc q
+    LEFT JOIN DayCases dc ON dc.HospNo = q.HospNo AND dc.DocId = q.DocId
+    LEFT JOIN dbo.ptInfo p WITH (NOLOCK) ON p.ptIdxNo = q.HospNo
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON m.MPID = q.DocId
+    WHERE dc.HospNo IS NULL
+    ORDER BY DoctorName, q.GeneratedTime;
+  `;
+
+  const result = await req.query(query);
+  const allDepts = getOrderedDepartments(true);
+  const deptNameByKey = Object.fromEntries(allDepts.map((d) => [d.key, d.name]));
+
+  return (result.recordset || []).map((r) => {
+    const deptKey = resolveDepartmentKey(r.DocId, r.Designation, false);
+    const deptName =
+      deptKey === 'obgyn_other' || deptKey === 'obgyn_anc'
+        ? 'Obstetrics & gynaecology'
+        : (deptNameByKey[deptKey] || 'Other / Unmapped');
+    return {
+      tokenId: Number(r.TokenId),
+      tokenNo: Number(r.TokenNo),
+      hospNo: Number(r.HospNo),
+      patientName: r.PatientName,
+      sex: r.Sex,
+      ageYears: Number(r.AgeYears ?? 0),
+      docId: r.DocId,
+      doctorName: r.DoctorName,
+      designation: r.Designation,
+      departmentKey: deptKey,
+      departmentName: deptName,
+      billId: r.BillId ? Number(r.BillId) : 0,
+      generatedTime: r.GeneratedTime,
+      consultedBy: r.ConsultedBy || '',
+      consultedAt: r.ConsultedAt
+    };
+  });
+}
+
 function buildSummaryFromRows(rows, includeAllConfigured = false) {
   const allDepts = getOrderedDepartments(true);
   const deptMap = new Map();
@@ -240,7 +339,10 @@ export async function getDailyReport(dateStr, forceRefresh = false) {
   const startStr = `${dateStr} 00:00:00`;
   const endStr = `${nextDate.getFullYear()}-${pad2(nextDate.getMonth() + 1)}-${pad2(nextDate.getDate())} 00:00:00`;
 
-  const rows = await fetchAggregatedRows(startStr, endStr);
+  const [rows, missingCaseEntries] = await Promise.all([
+    fetchAggregatedRows(startStr, endStr),
+    fetchMissingCaseEntriesForDay(startStr, endStr)
+  ]);
   const summary = buildSummaryFromRows(rows, true);
 
   const todayStr = localDateStr();
@@ -250,7 +352,8 @@ export async function getDailyReport(dateStr, forceRefresh = false) {
     month: m,
     day: d,
     generatedAt: new Date().toISOString(),
-    ...summary
+    ...summary,
+    missingCaseEntries
   };
 
   setCached(cacheKey, payload, dateStr < todayStr);

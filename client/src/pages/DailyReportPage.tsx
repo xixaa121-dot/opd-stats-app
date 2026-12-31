@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Printer, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Printer, RefreshCw } from 'lucide-react';
 import { getDailyReport } from '../api';
 import type { DailyReportResponse } from '../types';
 import { KpiCards } from '../components/KpiCards';
@@ -35,6 +35,7 @@ export function DailyReportPage({ defaultDate }: DailyReportPageProps) {
   const [data, setData] = useState<DailyReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showMissingCases, setShowMissingCases] = useState(true);
 
   const load = useCallback(async (targetDate: string, refresh = false) => {
     setLoading(true);
@@ -143,6 +144,84 @@ export function DailyReportPage({ defaultDate }: DailyReportPageProps) {
           {data.unmappedCount > 0 && (
             <div className="no-print bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs">
               <strong>Warning:</strong> {data.unmappedCount} consultation(s) matched <em>Other / Unmapped</em>. Visit <strong>Mapping Settings</strong> to assign the doctor/designation.
+            </div>
+          )}
+
+          {data.missingCaseEntries && data.missingCaseEntries.length > 0 && (
+            <div className="no-print bg-amber-50 border border-amber-300 rounded-xl overflow-hidden shadow-xs">
+              <button
+                type="button"
+                onClick={() => setShowMissingCases((v) => !v)}
+                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-amber-100/60 transition-colors"
+              >
+                <div className="flex items-center gap-2.5 text-amber-950">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold">
+                    Case Entry Pending: {data.missingCaseEntries.length} consulted patient
+                    {data.missingCaseEntries.length === 1 ? '' : 's'} marked{' '}
+                    <span className="underline">Consulted</span> without a saved Case Entry in HIS on {date}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 shrink-0 ml-2">
+                  {showMissingCases ? (
+                    <>
+                      Hide details <ChevronUp className="w-4 h-4" />
+                    </>
+                  ) : (
+                    <>
+                      Show details <ChevronDown className="w-4 h-4" />
+                    </>
+                  )}
+                </span>
+              </button>
+
+              {showMissingCases && (
+                <div className="border-t border-amber-200 bg-white overflow-x-auto">
+                  <table className="w-full text-xs tabular-nums">
+                    <thead className="bg-amber-50/70 text-amber-950 border-b border-amber-200">
+                      <tr>
+                        <th className="text-left px-3 py-2 font-semibold">Token</th>
+                        <th className="text-left px-3 py-2 font-semibold">Hosp No</th>
+                        <th className="text-left px-3 py-2 font-semibold">Patient Name</th>
+                        <th className="text-center px-3 py-2 font-semibold">Sex / Age</th>
+                        <th className="text-left px-3 py-2 font-semibold">Doctor</th>
+                        <th className="text-left px-3 py-2 font-semibold">Department</th>
+                        <th className="text-left px-3 py-2 font-semibold">Bill No</th>
+                        <th className="text-left px-3 py-2 font-semibold">Consulted By</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-amber-100">
+                      {data.missingCaseEntries.map((item) => (
+                        <tr key={`${item.hospNo}_${item.docId}`} className="hover:bg-amber-50/40">
+                          <td className="px-3 py-2 font-mono text-slate-700">#{item.tokenNo}</td>
+                          <td className="px-3 py-2 font-mono font-semibold text-slate-900">{item.hospNo}</td>
+                          <td className="px-3 py-2 font-medium text-slate-800">{item.patientName || '—'}</td>
+                          <td className="px-3 py-2 text-center text-slate-700">
+                            {item.sex} / {item.ageYears}y
+                          </td>
+                          <td className="px-3 py-2 text-slate-800">{item.doctorName}</td>
+                          <td className="px-3 py-2">
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-900">
+                              {item.departmentName}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-slate-600">
+                            {item.billId > 0 ? item.billId : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-slate-600">
+                            {item.consultedBy || '—'}
+                            {item.consultedAt ? (
+                              <span className="text-slate-400 ml-1">
+                                ({String(item.consultedAt).slice(11, 16)})
+                              </span>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
