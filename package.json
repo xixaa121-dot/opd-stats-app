@@ -11,6 +11,7 @@
     "dev:client": "npm --prefix client run dev",
     "verify:db": "node server/scripts/verify-db.js",
     "verify:truth": "node server/scripts/verify-ground-truth.js",
+    "verify:ipd": "node server/scripts/verify-ipd.js",
     "verify:excel": "node server/scripts/verify-excel-export.js",
     "verify:auth": "node server/scripts/verify-auth.js"
   }

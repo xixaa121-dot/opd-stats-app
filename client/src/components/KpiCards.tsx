@@ -4,6 +4,7 @@ import type { AgeMatrix } from '../types';
 interface KpiCardsProps {
   totals: AgeMatrix;
   subtitle?: string;
+  totalLabel?: string;
 }
 
 function pct(part: number, total: number): string {
@@ -11,7 +12,7 @@ function pct(part: number, total: number): string {
   return `${((part / total) * 100).toFixed(1)}%`;
 }
 
-export function KpiCards({ totals, subtitle }: KpiCardsProps) {
+export function KpiCards({ totals, subtitle, totalLabel = 'Total Patients' }: KpiCardsProps) {
   const childrenTotal = totals.childrenM + totals.childrenF;
   const adultsTotal = totals.adultsM + totals.adultsF;
 
@@ -19,7 +20,7 @@ export function KpiCards({ totals, subtitle }: KpiCardsProps) {
     <div className="grid grid-cols-2 md:grid-cols-5 gap-3 print-break-avoid">
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
         <div className="flex items-center justify-between text-slate-500 text-xs font-medium uppercase tracking-wide">
-          <span>Total Patients</span>
+          <span>{totalLabel}</span>
           <Users className="w-4 h-4 text-teal-600" />
         </div>
         <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">

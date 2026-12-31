@@ -12,6 +12,8 @@ import {
   buildMonthlyWorkbookBuffer,
   buildYearlyWorkbookBuffer
 } from '../services/excelExportService.js';
+import { getIpdAdmissionReport } from '../services/ipdQueryService.js';
+import { buildIpdWorkbookBuffer } from '../services/ipdExcelExportService.js';
 import {
   listNotificationsForUser,
   markAllNotificationsRead,
@@ -129,6 +131,52 @@ router.put('/config/mappings', requireAdmin, (req, res) => {
     res.json({ ok: true, config: saved });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// --- Inpatient (IPD) Admission Reports ---
+
+router.get('/ipd/report', requireAuth, async (req, res) => {
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const data = await getIpdAdmissionReport(
+      {
+        mode: req.query.mode,
+        date: req.query.date,
+        year: req.query.year,
+        month: req.query.month,
+        startDate: req.query.startDate,
+        endDate: req.query.endDate
+      },
+      refresh
+    );
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/ipd/export', requireAuth, async (req, res) => {
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const data = await getIpdAdmissionReport(
+      {
+        mode: req.query.mode,
+        date: req.query.date,
+        year: req.query.year,
+        month: req.query.month,
+        startDate: req.query.startDate,
+        endDate: req.query.endDate
+      },
+      refresh
+    );
+    const buffer = await buildIpdWorkbookBuffer(data);
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="IPD_Admissions_${data.fileSlug}.xlsx"`);
+    res.send(Buffer.from(buffer));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

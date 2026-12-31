@@ -75,7 +75,10 @@ export async function getHealthInfo() {
         UNION ALL
         SELECT MAX(CASE WHEN ConsultDate <= DATEADD(DAY, 1, GETDATE()) THEN ConsultDate ELSE NULL END) AS d FROM dbo.CaseDetail WITH (NOLOCK) WHERE HospNo > 0
       ) y) AS maxConsultDate,
-      (SELECT COUNT(*) FROM dbo.CaseDetail WITH (NOLOCK)) AS totalCases
+      (SELECT COUNT(*) FROM dbo.CaseDetail WITH (NOLOCK)) AS totalCases,
+      (SELECT MAX(CASE WHEN AdmitDate <= DATEADD(DAY, 1, GETDATE()) THEN AdmitDate ELSE NULL END)
+       FROM dbo.tblIPDAdmission WITH (NOLOCK)) AS maxAdmitDate,
+      (SELECT COUNT(*) FROM dbo.tblIPDAdmission WITH (NOLOCK)) AS totalAdmissions
   `);
   const row = res.recordset[0] || {};
   const yearsRes = await pool.request().query(`
@@ -91,6 +94,12 @@ export async function getHealthInfo() {
     WHERE Yr >= 2005 AND Yr <= YEAR(GETDATE())
     ORDER BY Yr DESC
   `);
+  const ipdYearsRes = await pool.request().query(`
+    SELECT DISTINCT YEAR(AdmitDate) AS Yr
+    FROM dbo.tblIPDAdmission WITH (NOLOCK)
+    WHERE AdmitDate IS NOT NULL AND YEAR(AdmitDate) >= 2005 AND YEAR(AdmitDate) <= YEAR(GETDATE())
+    ORDER BY Yr DESC
+  `);
   return {
     connected: true,
     server: dbConfig.server,
@@ -100,7 +109,10 @@ export async function getHealthInfo() {
     minConsultDate: row.minConsultDate,
     maxConsultDate: row.maxConsultDate,
     totalCases: Number(row.totalCases || 0),
-    availableYears: yearsRes.recordset.map((r) => Number(r.Yr)).filter(Boolean)
+    availableYears: yearsRes.recordset.map((r) => Number(r.Yr)).filter(Boolean),
+    maxAdmitDate: row.maxAdmitDate,
+    totalAdmissions: Number(row.totalAdmissions || 0),
+    ipdAvailableYears: ipdYearsRes.recordset.map((r) => Number(r.Yr)).filter(Boolean)
   };
 }
 

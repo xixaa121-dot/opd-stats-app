@@ -1,13 +1,15 @@
-# OPD Patient Statistics (`HIS_V3_9`)
+# OPD & Inpatient (IPD) Patient Statistics (`HIS_V3_9`)
 
-Read-only web reporting application for Outpatient Department (OPD) consultation statistics backed by Microsoft SQL Server 2005 (`HIS_V3_9`).
+Read-only web reporting application for Outpatient Department (OPD) consultation statistics and Inpatient (IPD) admission statistics backed by Microsoft SQL Server 2005 (`HIS_V3_9`).
 
 ## Features
 
 - **Consulted & Case-Entry Reconciliation:** Counts each `(Patient, Doctor, Day)` visit once if either `qWaitingTokens.CalledStatus = 2` (`Consulted`) or a `CaseDetail` entry exists (while excluding `Missed`/`Waiting`/`Called` tokens with no case entry). Displays two Daily Report alerts (**Case Entry Pending** and **Queue Status Not Consulted**) and runs an automatic **11:30 PM** daily end-of-day check with in-app notification bell, history drawer, and browser desktop notifications.
-- **Daily Report:** Single-day consultation matrix across all active departments × 10 age bands (Male/Female), Children (0–14) vs. Adults (15+) KPIs, doctor breakdown, and A4 landscape print/PDF view.
-- **Monthly Report:** Daily volume chart, Monthly Summary Matrix, expandable Day-by-Day Grid (Days 1–31), and `.xlsx` export.
-- **Yearly Report:** 12-month trend & top-department charts, month-by-month department totals, full yearly age/sex matrix across all active departments, and full multi-sheet `OPD_Total_YYYY.xlsx` export with live recalculating Excel formulas.
+- **OPD Daily / Monthly / Yearly Reports:** Consultation matrices across all active departments × 10 age bands (Male/Female), Children (0–14) vs. Adults (15+) KPIs, doctor breakdown, trend charts, A4 print/PDF views, and multi-sheet `.xlsx` exports with live Excel formulas.
+- **Inpatient (IPD) Admission Report:** Separate admission census module supporting **Daily**, **Monthly**, **Yearly**, and **Custom Date Range** periods directly from `dbo.tblIPDAdmission` (`HIS_V3_9`):
+  - **Admissions by Age Group (Male / Female / Total)** across the exact same 10 age groups (`<1`, `1–4`, `5–9`, `10–14`, `15–17`, `18–24`, `25–34`, `35–49`, `50–64`, `65+`) plus Children (`0–14`) and Adults (`15+`) subtotals.
+  - **Admissions Under Specialty (Male / Female / Total)** grouped by HIS `AdmitedUnder` (`tblIPDTypeOfAdmission.TypeOfAdmission`, merging duplicate `TypeId` entries cleanly).
+  - **Specialty × Age Group Matrix (M/F)**, visual stacked bar charts, period trend chart, Ward/Outcome/Admitting Doctor breakdowns, Print/PDF, and multi-sheet `.xlsx` export (`IPD_Admissions_<period>.xlsx`) with live formulas.
 - **Mapping Settings (Admin):** Manage `mpInfo.MPDesig` department rules, per-doctor overrides, and OB/GYN ANC ICD-10 prefix classification (`Z34`, `Z35`, `Z36`, `O`) without editing code.
 - **Role-Based Access Control (Admin & OPD Staff):** Salted `scrypt` password authentication with signed `HttpOnly` session cookies, an Admin **User Management** panel to create/manage staff accounts, and self-service password updates.
 
@@ -39,6 +41,7 @@ Accounts are stored locally in `server/data/users.json` (gitignored). Change bot
 
 ```powershell
 npm run verify:db      # Check read-only MSSQL 2005 connectivity & query speed
-npm run verify:truth   # Validate Jan 15 & full-year invariants
-npm run verify:excel   # Generate and validate multi-sheet .xlsx formulas
+npm run verify:truth   # Validate Jan 15 & full-year OPD invariants
+npm run verify:ipd     # Validate Daily/Monthly/Yearly/Range IPD admissions & Excel export
+npm run verify:excel   # Generate and validate multi-sheet OPD .xlsx formulas
 ```

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  BedDouble,
   CalendarDays,
   CalendarRange,
   Database,
@@ -18,12 +19,13 @@ import { LoginPage } from './pages/LoginPage';
 import { DailyReportPage } from './pages/DailyReportPage';
 import { MonthlyReportPage } from './pages/MonthlyReportPage';
 import { YearlyReportPage } from './pages/YearlyReportPage';
+import { InpatientReportPage } from './pages/InpatientReportPage';
 import { MappingSettingsPage } from './pages/MappingSettingsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { NotificationBell } from './components/NotificationBell';
 
-type TabKey = 'daily' | 'monthly' | 'yearly' | 'settings' | 'users';
+type TabKey = 'daily' | 'monthly' | 'yearly' | 'inpatient' | 'settings' | 'users';
 
 export function App() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -85,11 +87,20 @@ export function App() {
   const [defaultYear, defaultMonth] = maxDateStr.split('-').map(Number);
   const availableYears = health?.availableYears?.length ? health.availableYears : [defaultYear || 2026];
 
+  const maxAdmitDateStr = health?.maxAdmitDate
+    ? String(health.maxAdmitDate).slice(0, 10)
+    : maxDateStr;
+  const [ipdDefaultYear, ipdDefaultMonth] = maxAdmitDateStr.split('-').map(Number);
+  const ipdAvailableYears = health?.ipdAvailableYears?.length
+    ? health.ipdAvailableYears
+    : availableYears;
+
   const isAdmin = user.role === 'admin';
-  const tabs: { key: TabKey; label: string; icon: typeof CalendarDays; adminOnly?: boolean }[] = [
-    { key: 'daily', label: 'Daily Report', icon: CalendarDays },
-    { key: 'monthly', label: 'Monthly Report', icon: CalendarRange },
-    { key: 'yearly', label: 'Yearly Report', icon: BarChart3 },
+  const tabs: { key: TabKey; label: string; icon: typeof CalendarDays; adminOnly?: boolean; accent?: 'indigo' }[] = [
+    { key: 'daily', label: 'OPD Daily', icon: CalendarDays },
+    { key: 'monthly', label: 'OPD Monthly', icon: CalendarRange },
+    { key: 'yearly', label: 'OPD Yearly', icon: BarChart3 },
+    { key: 'inpatient', label: 'Inpatient (IPD)', icon: BedDouble, accent: 'indigo' },
     { key: 'settings', label: 'Mapping Settings', icon: Settings2, adminOnly: true },
     { key: 'users', label: 'User Management', icon: Users, adminOnly: true }
   ];
@@ -105,9 +116,9 @@ export function App() {
               <Activity className="w-5 h-5 text-teal-300" />
             </div>
             <div>
-              <h1 className="text-base font-bold tracking-tight">OPD Patient Statistics</h1>
+              <h1 className="text-base font-bold tracking-tight">OPD &amp; Inpatient Statistics</h1>
               <p className="text-[11px] text-slate-400">
-                Live Consultation Census · HIS V 3.9 Read-Only Reporting
+                Live OPD Consultation &amp; IPD Admission Census · HIS V 3.9 Read-Only Reporting
               </p>
             </div>
           </div>
@@ -181,24 +192,35 @@ export function App() {
         </div>
 
         {/* Tabs */}
-        <div className="max-w-[1600px] mx-auto px-4 flex gap-1 border-t border-slate-800 overflow-x-auto">
+        <div className="max-w-[1600px] mx-auto px-4 flex items-center gap-1 border-t border-slate-800 overflow-x-auto">
           {visibleTabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.key;
+            const activeClasses =
+              t.accent === 'indigo'
+                ? 'border-indigo-400 text-indigo-300 bg-slate-800/60'
+                : 'border-teal-400 text-teal-300 bg-slate-800/60';
             return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ${
-                  active
-                    ? 'border-teal-400 text-teal-300 bg-slate-800/60'
-                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {t.label}
-              </button>
+              <div key={t.key} className="flex items-center">
+                {t.key === 'inpatient' && (
+                  <span className="h-5 w-px bg-slate-700 mx-1.5" aria-hidden="true" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setTab(t.key)}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ${
+                    active
+                      ? activeClasses
+                      : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {t.label}
+                </button>
+                {t.key === 'inpatient' && isAdmin && (
+                  <span className="h-5 w-px bg-slate-700 mx-1.5" aria-hidden="true" />
+                )}
+              </div>
             );
           })}
         </div>
@@ -225,6 +247,15 @@ export function App() {
             key={defaultYear}
             availableYears={availableYears}
             defaultYear={defaultYear || 2026}
+          />
+        )}
+        {tab === 'inpatient' && (
+          <InpatientReportPage
+            key={`ipd-${maxAdmitDateStr}`}
+            availableYears={ipdAvailableYears}
+            defaultDate={maxAdmitDateStr}
+            defaultYear={ipdDefaultYear || 2026}
+            defaultMonth={ipdDefaultMonth || 12}
           />
         )}
         {tab === 'settings' && isAdmin && (

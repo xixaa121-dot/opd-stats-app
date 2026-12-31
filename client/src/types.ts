@@ -57,6 +57,9 @@ export interface HealthInfo {
   maxConsultDate?: string;
   totalCases?: number;
   availableYears?: number[];
+  maxAdmitDate?: string;
+  totalAdmissions?: number;
+  ipdAvailableYears?: number[];
   error?: string;
 }
 
@@ -246,4 +249,73 @@ export interface DoctorMappingRow {
   resolvedDepartmentKey: string;
   resolvedDepartmentName: string;
   isUnmapped: boolean;
+}
+
+// --- Inpatient (IPD) Admission Report Types ---
+
+export type IpdMode = 'daily' | 'monthly' | 'yearly' | 'range';
+
+export interface IpdAgeGroupRow {
+  key: string;
+  label: string;
+  isChild: boolean;
+  male: number;
+  female: number;
+  total: number;
+}
+
+export interface IpdWardSummary {
+  name: string;
+  male: number;
+  female: number;
+  total: number;
+}
+
+export interface IpdOutcomeSummary {
+  statusId: number;
+  name: string;
+  male: number;
+  female: number;
+  total: number;
+}
+
+export interface IpdDoctorSummary {
+  docId: string;
+  name: string;
+  designation: string;
+  specialtyKey: string;
+  specialtyName: string;
+  male: number;
+  female: number;
+  total: number;
+}
+
+export interface IpdTrendPoint {
+  key: string;
+  label: string;
+  subLabel: string;
+  male: number;
+  female: number;
+  total: number;
+}
+
+export interface IpdReportResponse {
+  mode: IpdMode;
+  periodLabel: string;
+  fileSlug: string;
+  startDate: string;
+  endDate: string;
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  generatedAt: string;
+  fromCache?: boolean;
+  ageBands: AgeBandMeta[];
+  totals: AgeMatrix;
+  ageGroupSummary: IpdAgeGroupRow[];
+  specialties: DepartmentSummary[];
+  wards: IpdWardSummary[];
+  outcomes: IpdOutcomeSummary[];
+  doctors: IpdDoctorSummary[];
+  trendSeries: IpdTrendPoint[];
 }

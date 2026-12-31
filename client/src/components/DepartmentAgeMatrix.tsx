@@ -7,6 +7,9 @@ interface DepartmentAgeMatrixProps {
   departments: DepartmentSummary[];
   totals: AgeMatrix;
   defaultHideZeroDepts?: boolean;
+  entitySingular?: string;
+  entityPlural?: string;
+  totalLabel?: string;
 }
 
 export function DepartmentAgeMatrix({
@@ -14,7 +17,10 @@ export function DepartmentAgeMatrix({
   ageBands,
   departments,
   totals,
-  defaultHideZeroDepts = false
+  defaultHideZeroDepts = false,
+  entitySingular = 'department',
+  entityPlural = 'departments',
+  totalLabel = 'Total Patients'
 }: DepartmentAgeMatrixProps) {
   const [hideZero, setHideZero] = useState(defaultHideZeroDepts);
 
@@ -30,7 +36,7 @@ export function DepartmentAgeMatrix({
         <div>
           <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
           <p className="text-xs text-slate-500">
-            Showing {visibleDepts.length} department{visibleDepts.length === 1 ? '' : 's'} · 10 age bands split by Male (M) / Female (F)
+            Showing {visibleDepts.length} {visibleDepts.length === 1 ? entitySingular : entityPlural} · 10 age bands split by Male (M) / Female (F)
           </p>
         </div>
         <label className="no-print inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
@@ -40,7 +46,7 @@ export function DepartmentAgeMatrix({
             onChange={(e) => setHideZero(e.target.checked)}
             className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
           />
-          Hide zero-visit departments {hiddenCount > 0 ? `(${hiddenCount} hidden)` : ''}
+          Hide zero-count {entityPlural} {hiddenCount > 0 ? `(${hiddenCount} hidden)` : ''}
         </label>
       </div>
 
@@ -72,7 +78,7 @@ export function DepartmentAgeMatrix({
                 colSpan={3}
                 className="px-2 py-2 border-b border-slate-300 text-center font-bold bg-slate-200 text-slate-900 min-w-[110px]"
               >
-                Total Patients
+                {totalLabel}
               </th>
             </tr>
             <tr className="bg-slate-50 text-slate-600 text-[11px]">
@@ -142,7 +148,7 @@ export function DepartmentAgeMatrix({
             </tr>
             <tr className="bg-slate-800 text-white font-bold">
               <td className="sticky left-0 z-10 bg-slate-800 px-3 py-2 border-r border-slate-700">
-                TOTAL PATIENTS
+                {totalLabel.toUpperCase()}
               </td>
               {visibleDepts.map((dept) => (
                 <td

@@ -3,6 +3,8 @@ import type {
   DailyReportResponse,
   DoctorMappingRow,
   HealthInfo,
+  IpdMode,
+  IpdReportResponse,
   MappingConfig,
   MonthlyReportResponse,
   NotificationItem,
@@ -157,6 +159,45 @@ export function getYearlyExportUrl(year: number, refresh = false): string {
 
 export function getMonthlyExportUrl(year: number, month: number, refresh = false): string {
   return `/api/export/monthly?year=${year}&month=${month}${refresh ? '&refresh=1' : ''}`;
+}
+
+// --- Inpatient (IPD) Admission Reports ---
+
+export interface IpdQueryParams {
+  mode: IpdMode;
+  date?: string;
+  year?: number;
+  month?: number;
+  startDate?: string;
+  endDate?: string;
+  refresh?: boolean;
+}
+
+function buildIpdQueryString(params: IpdQueryParams): string {
+  const qs = new URLSearchParams();
+  qs.set('mode', params.mode);
+  if (params.mode === 'daily' && params.date) qs.set('date', params.date);
+  if (params.mode === 'monthly') {
+    if (params.year) qs.set('year', String(params.year));
+    if (params.month) qs.set('month', String(params.month));
+  }
+  if (params.mode === 'yearly' && params.year) {
+    qs.set('year', String(params.year));
+  }
+  if (params.mode === 'range') {
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+  }
+  if (params.refresh) qs.set('refresh', '1');
+  return qs.toString();
+}
+
+export function getIpdReport(params: IpdQueryParams): Promise<IpdReportResponse> {
+  return fetchJson<IpdReportResponse>(`/api/ipd/report?${buildIpdQueryString(params)}`);
+}
+
+export function getIpdExportUrl(params: IpdQueryParams): string {
+  return `/api/ipd/export?${buildIpdQueryString(params)}`;
 }
 
 // --- Daily 11:30 PM Notifications ---
