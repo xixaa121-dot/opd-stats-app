@@ -78,6 +78,26 @@ export interface MissingCaseEntry {
   consultedAt: string;
 }
 
+export interface UnconsultedCaseEntry {
+  caseId: number;
+  hospNo: number;
+  patientName: string;
+  sex: string;
+  ageYears: number;
+  docId: string;
+  doctorName: string;
+  designation: string;
+  departmentKey: string;
+  departmentName: string;
+  tokenNo: number;
+  billId: number;
+  queueStatusId: number | null;
+  queueStatusName: string;
+  consultDate: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface DailyReportResponse {
   date: string;
   year: number;
@@ -91,6 +111,7 @@ export interface DailyReportResponse {
   doctors: DoctorBreakdown[];
   unmappedCount: number;
   missingCaseEntries?: MissingCaseEntry[];
+  unconsultedCaseEntries?: UnconsultedCaseEntry[];
 }
 
 export interface DailySeriesItem {

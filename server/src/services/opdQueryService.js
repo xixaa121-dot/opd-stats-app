@@ -72,9 +72,11 @@ function localDateStr(d = new Date()) {
 }
 
 /**
- * Fetches pre-aggregated CONSULTED visits (CalledStatus = 2 ONLY; excludes Missed=3, Called=1, Waiting=0)
- * from dbo.qWaitingTokens for [startStr, endStr), deduplicated to 1 visit per (Patient, Doctor, Day)
- * while still counting each different doctor a patient visits on the same day.
+ * Fetches pre-aggregated visits for [startStr, endStr) where EITHER:
+ *   1) qWaitingTokens.CalledStatus = 2 (Consulted, non-canceled), OR
+ *   2) A CaseDetail clinical entry is saved for that patient + doctor on that day
+ * Deduplicated to 1 visit per (Day, Patient, Doctor) while still counting once for each different doctor visited.
+ * Missed/Waiting/Called tokens WITHOUT a CaseDetail entry are excluded.
  */
 async function fetchAggregatedRows(startStr, endStr) {
   const pool = await getPool();
@@ -100,7 +102,59 @@ async function fetchAggregatedRows(startStr, endStr) {
     FROM dbo.CaseDetail WITH (NOLOCK)
     WHERE ConsultDate >= DATEADD(DAY, -1, @StartDT) AND ConsultDate < DATEADD(DAY, 2, @EndDT);
 
-    WITH AncByPtDocDay AS (
+    WITH UnifiedVisits AS (
+      SELECT
+        CONVERT(VARCHAR(10), q.generatedTime, 120) AS VisitDay,
+        MONTH(q.generatedTime) AS MonthNum,
+        DAY(q.generatedTime)   AS DayNum,
+        q.HospNo,
+        LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS DocId,
+        MIN(q.generatedTime) AS VisitTime
+      FROM dbo.qWaitingTokens q WITH (NOLOCK)
+      WHERE q.generatedTime >= @StartDT
+        AND q.generatedTime < @EndDT
+        AND q.CalledStatus = 2
+        AND q.HospNo > 0
+        AND q.Canceled_Date IS NULL
+      GROUP BY
+        CONVERT(VARCHAR(10), q.generatedTime, 120),
+        MONTH(q.generatedTime),
+        DAY(q.generatedTime),
+        q.HospNo,
+        LTRIM(RTRIM(ISNULL(q.Doctor, '')))
+
+      UNION ALL
+
+      SELECT
+        CONVERT(VARCHAR(10), c.ConsultDate, 120) AS VisitDay,
+        MONTH(c.ConsultDate) AS MonthNum,
+        DAY(c.ConsultDate)   AS DayNum,
+        c.HospNo,
+        LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId,
+        MIN(c.ConsultDate) AS VisitTime
+      FROM dbo.CaseDetail c WITH (NOLOCK)
+      WHERE c.ConsultDate >= @StartDT
+        AND c.ConsultDate < @EndDT
+        AND c.HospNo > 0
+      GROUP BY
+        CONVERT(VARCHAR(10), c.ConsultDate, 120),
+        MONTH(c.ConsultDate),
+        DAY(c.ConsultDate),
+        c.HospNo,
+        LTRIM(RTRIM(ISNULL(c.DocId, '')))
+    ),
+    DedupVisits AS (
+      SELECT
+        VisitDay,
+        MonthNum,
+        DayNum,
+        HospNo,
+        DocId,
+        MIN(VisitTime) AS VisitTime
+      FROM UnifiedVisits
+      GROUP BY VisitDay, MonthNum, DayNum, HospNo, DocId
+    ),
+    AncByPtDocDay AS (
       SELECT DISTINCT
         c.HospNo,
         LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId,
@@ -113,40 +167,136 @@ async function fetchAggregatedRows(startStr, endStr) {
         AND (ISNULL(c.IsANC, 0) = 1 OR (${ancCondition}))
     )
     SELECT
-      MONTH(q.generatedTime) AS MonthNum,
-      DAY(q.generatedTime)   AS DayNum,
-      LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS DocId,
+      v.MonthNum,
+      v.DayNum,
+      v.DocId,
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown Doctor)'))) AS MPName,
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS MPDesig,
       UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))) AS Sex,
-      dbo.fnCalAge(p.DOB, q.generatedTime) AS AgeYears,
+      dbo.fnCalAge(p.DOB, v.VisitTime) AS AgeYears,
       CASE WHEN a.HospNo IS NOT NULL THEN 1 ELSE 0 END AS IsAncCase,
-      COUNT(DISTINCT q.HospNo) AS VisitCount
-    FROM dbo.qWaitingTokens q WITH (NOLOCK)
-    INNER JOIN dbo.ptInfo p WITH (NOLOCK) ON q.HospNo = p.ptIdxNo
-    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON q.Doctor = m.MPID
+      COUNT(*) AS VisitCount
+    FROM DedupVisits v
+    INNER JOIN dbo.ptInfo p WITH (NOLOCK) ON v.HospNo = p.ptIdxNo
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON v.DocId = m.MPID
     LEFT JOIN AncByPtDocDay a
-      ON a.HospNo = q.HospNo
-      AND a.DocId = LTRIM(RTRIM(ISNULL(q.Doctor, '')))
-      AND a.ConsultDay = CONVERT(VARCHAR(10), q.generatedTime, 120)
-    WHERE q.generatedTime >= @StartDT
-      AND q.generatedTime < @EndDT
-      AND q.CalledStatus = 2
-      AND q.HospNo > 0
-      AND q.Canceled_Date IS NULL
+      ON a.HospNo = v.HospNo
+      AND a.DocId = v.DocId
+      AND a.ConsultDay = v.VisitDay
     GROUP BY
-      MONTH(q.generatedTime),
-      DAY(q.generatedTime),
-      LTRIM(RTRIM(ISNULL(q.Doctor, ''))),
+      v.MonthNum,
+      v.DayNum,
+      v.DocId,
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown Doctor)'))),
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))),
       UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))),
-      dbo.fnCalAge(p.DOB, q.generatedTime),
+      dbo.fnCalAge(p.DOB, v.VisitTime),
       CASE WHEN a.HospNo IS NOT NULL THEN 1 ELSE 0 END;
   `;
 
   const result = await req.query(query);
   return result.recordset || [];
+}
+
+/**
+ * Finds CaseDetail entries saved on a single day [startStr, endStr)
+ * whose queue status in qWaitingTokens is NOT Consulted (e.g. Waiting, Called, Missed, or No Queue Token).
+ */
+async function fetchUnconsultedCaseEntriesForDay(startStr, endStr) {
+  const pool = await getPool();
+  const req = pool.request();
+  req.input('StartDate', sql.VarChar(25), startStr);
+  req.input('EndDate', sql.VarChar(25), endStr);
+
+  const query = `
+    DECLARE @StartDT DATETIME, @EndDT DATETIME;
+    SET @StartDT = CONVERT(DATETIME, @StartDate, 120);
+    SET @EndDT   = CONVERT(DATETIME, @EndDate, 120);
+
+    WITH DayTokens AS (
+      SELECT
+        q.HospNo,
+        LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS DocId,
+        MAX(CASE WHEN q.CalledStatus = 2 THEN 1 ELSE 0 END) AS HasConsulted,
+        MAX(q.CalledStatus) AS LastStatus,
+        MIN(q.Token) AS TokenNo,
+        MAX(q.BillId) AS BillId
+      FROM dbo.qWaitingTokens q WITH (NOLOCK)
+      WHERE q.generatedTime >= @StartDT
+        AND q.generatedTime < @EndDT
+        AND q.HospNo > 0
+        AND q.Canceled_Date IS NULL
+      GROUP BY q.HospNo, LTRIM(RTRIM(ISNULL(q.Doctor, '')))
+    ),
+    DayCases AS (
+      SELECT
+        c.HospNo,
+        LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId,
+        MIN(c.CaseID) AS CaseID,
+        MIN(c.ConsultDate) AS ConsultDate,
+        MAX(c.Created_User) AS CreatedBy,
+        MAX(c.Created_Date) AS CreatedAt
+      FROM dbo.CaseDetail c WITH (NOLOCK)
+      WHERE c.ConsultDate >= @StartDT
+        AND c.ConsultDate < @EndDT
+        AND c.HospNo > 0
+      GROUP BY c.HospNo, LTRIM(RTRIM(ISNULL(c.DocId, '')))
+    )
+    SELECT
+      dc.CaseID,
+      dc.HospNo,
+      LTRIM(RTRIM(ISNULL(p.ptName, ''))) AS PatientName,
+      UPPER(LTRIM(RTRIM(ISNULL(p.Sex, '')))) AS Sex,
+      dbo.fnCalAge(p.DOB, dc.ConsultDate) AS AgeYears,
+      dc.DocId,
+      LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown Doctor)'))) AS DoctorName,
+      LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS Designation,
+      ISNULL(dt.TokenNo, 0) AS TokenNo,
+      ISNULL(dt.BillId, 0) AS BillId,
+      dt.LastStatus AS QueueStatusId,
+      ISNULL(s.QCalledStatusName, 'No Queue Token') AS QueueStatusName,
+      dc.ConsultDate,
+      dc.CreatedBy,
+      dc.CreatedAt
+    FROM DayCases dc
+    LEFT JOIN DayTokens dt ON dt.HospNo = dc.HospNo AND dt.DocId = dc.DocId
+    LEFT JOIN dbo.QCalledStatus s WITH (NOLOCK) ON s.QCalledStatusID = dt.LastStatus
+    LEFT JOIN dbo.ptInfo p WITH (NOLOCK) ON p.ptIdxNo = dc.HospNo
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON m.MPID = dc.DocId
+    WHERE ISNULL(dt.HasConsulted, 0) = 0
+    ORDER BY DoctorName, dc.ConsultDate;
+  `;
+
+  const result = await req.query(query);
+  const allDepts = getOrderedDepartments(true);
+  const deptNameByKey = Object.fromEntries(allDepts.map((d) => [d.key, d.name]));
+
+  return (result.recordset || []).map((r) => {
+    const deptKey = resolveDepartmentKey(r.DocId, r.Designation, false);
+    const deptName =
+      deptKey === 'obgyn_other' || deptKey === 'obgyn_anc'
+        ? 'Obstetrics & gynaecology'
+        : (deptNameByKey[deptKey] || 'Other / Unmapped');
+    return {
+      caseId: Number(r.CaseID),
+      hospNo: Number(r.HospNo),
+      patientName: r.PatientName,
+      sex: r.Sex,
+      ageYears: Number(r.AgeYears ?? 0),
+      docId: r.DocId,
+      doctorName: r.DoctorName,
+      designation: r.Designation,
+      departmentKey: deptKey,
+      departmentName: deptName,
+      tokenNo: r.TokenNo ? Number(r.TokenNo) : 0,
+      billId: r.BillId ? Number(r.BillId) : 0,
+      queueStatusId: r.QueueStatusId !== null && r.QueueStatusId !== undefined ? Number(r.QueueStatusId) : null,
+      queueStatusName: r.QueueStatusName || 'No Queue Token',
+      consultDate: r.ConsultDate,
+      createdBy: r.CreatedBy || '',
+      createdAt: r.CreatedAt
+    };
+  });
 }
 
 /**
@@ -339,9 +489,10 @@ export async function getDailyReport(dateStr, forceRefresh = false) {
   const startStr = `${dateStr} 00:00:00`;
   const endStr = `${nextDate.getFullYear()}-${pad2(nextDate.getMonth() + 1)}-${pad2(nextDate.getDate())} 00:00:00`;
 
-  const [rows, missingCaseEntries] = await Promise.all([
+  const [rows, missingCaseEntries, unconsultedCaseEntries] = await Promise.all([
     fetchAggregatedRows(startStr, endStr),
-    fetchMissingCaseEntriesForDay(startStr, endStr)
+    fetchMissingCaseEntriesForDay(startStr, endStr),
+    fetchUnconsultedCaseEntriesForDay(startStr, endStr)
   ]);
   const summary = buildSummaryFromRows(rows, true);
 
@@ -353,7 +504,8 @@ export async function getDailyReport(dateStr, forceRefresh = false) {
     day: d,
     generatedAt: new Date().toISOString(),
     ...summary,
-    missingCaseEntries
+    missingCaseEntries,
+    unconsultedCaseEntries
   };
 
   setCached(cacheKey, payload, dateStr < todayStr);
@@ -574,21 +726,39 @@ export async function getDoctorsForYear(year) {
     SET @StartDT = CONVERT(DATETIME, @StartDate, 120);
     SET @EndDT   = CONVERT(DATETIME, @EndDate, 120);
 
+    WITH UnifiedDocVisits AS (
+      SELECT DISTINCT
+        CONVERT(VARCHAR(10), q.generatedTime, 120) AS VisitDay,
+        q.HospNo,
+        LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS DocId
+      FROM dbo.qWaitingTokens q WITH (NOLOCK)
+      WHERE q.generatedTime >= @StartDT
+        AND q.generatedTime < @EndDT
+        AND q.CalledStatus = 2
+        AND q.HospNo > 0
+        AND q.Canceled_Date IS NULL
+
+      UNION
+
+      SELECT DISTINCT
+        CONVERT(VARCHAR(10), c.ConsultDate, 120) AS VisitDay,
+        c.HospNo,
+        LTRIM(RTRIM(ISNULL(c.DocId, ''))) AS DocId
+      FROM dbo.CaseDetail c WITH (NOLOCK)
+      WHERE c.ConsultDate >= @StartDT
+        AND c.ConsultDate < @EndDT
+        AND c.HospNo > 0
+    )
     SELECT
-      LTRIM(RTRIM(ISNULL(q.Doctor, ''))) AS docId,
+      v.DocId AS docId,
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown)'))) AS name,
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS designation,
       ISNULL(m.MPIsActive, 0) AS isActive,
-      COUNT(DISTINCT CONVERT(VARCHAR(10), q.generatedTime, 120) + '_' + CAST(q.HospNo AS VARCHAR(20))) AS visits
-    FROM dbo.qWaitingTokens q WITH (NOLOCK)
-    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON q.Doctor = m.MPID
-    WHERE q.generatedTime >= @StartDT
-      AND q.generatedTime < @EndDT
-      AND q.CalledStatus = 2
-      AND q.HospNo > 0
-      AND q.Canceled_Date IS NULL
+      COUNT(*) AS visits
+    FROM UnifiedDocVisits v
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON v.DocId = m.MPID
     GROUP BY
-      LTRIM(RTRIM(ISNULL(q.Doctor, ''))),
+      v.DocId,
       LTRIM(RTRIM(ISNULL(m.MPName, '(Unknown)'))),
       LTRIM(RTRIM(ISNULL(m.MPDesig, ''))),
       ISNULL(m.MPIsActive, 0)

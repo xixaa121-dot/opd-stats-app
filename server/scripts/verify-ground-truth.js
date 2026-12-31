@@ -18,14 +18,19 @@ async function main() {
   assert(dec29.totals.total >= 80, `Expected 2026-12-29 total >= 80, got ${dec29.totals.total}`);
   console.log(`   PASS: 2026-12-29 Medical Officers = ${dec29ByKey.general_medicine}, Total = ${dec29.totals.total}`);
 
-  console.log('\n3. Verifying missing CaseDetail notifications on Dec 28, Dec 29, and Dec 30...');
+  console.log('\n3. Verifying two-way reconciliation alerts on Dec 28-31...');
   const dec30 = await getDailyReport('2026-12-30', true);
   const dec30MissingHospNos = dec30.missingCaseEntries.map((x) => x.hospNo);
   assert(dec30MissingHospNos.includes(9768), 'Expected HospNo 9768 in Dec 30 missingCaseEntries');
   assert(dec30MissingHospNos.includes(2818), 'Expected HospNo 2818 in Dec 30 missingCaseEntries');
-  console.log(`   PASS: Dec 28 missing=${dec28.missingCaseEntries.length}, Dec 29 missing=${dec29.missingCaseEntries.length}, Dec 30 missing=${dec30.missingCaseEntries.length} (includes HospNo 9768 & 2818)`);
+  console.log(`   PASS: Dec 28 missing=${dec28.missingCaseEntries.length}/unconsulted=${dec28.unconsultedCaseEntries.length}, Dec 29 missing=${dec29.missingCaseEntries.length}/unconsulted=${dec29.unconsultedCaseEntries.length}, Dec 30 missing=${dec30.missingCaseEntries.length}/unconsulted=${dec30.unconsultedCaseEntries.length}`);
   for (const m of dec30.missingCaseEntries) {
-    console.log(`     - Token #${m.tokenNo} | HospNo ${m.hospNo} (${m.patientName}) | ${m.doctorName} [${m.departmentName}]`);
+    console.log(`     [Case Pending] Token #${m.tokenNo} | HospNo ${m.hospNo} (${m.patientName}) | ${m.doctorName} [${m.departmentName}]`);
+  }
+  const dec31 = await getDailyReport('2026-12-31', true);
+  console.log(`   Dec 31 live: total=${dec31.totals.total}, missing=${dec31.missingCaseEntries.length}, unconsulted=${dec31.unconsultedCaseEntries.length}`);
+  for (const u of dec31.unconsultedCaseEntries) {
+    console.log(`     [Status Not Consulted] CaseID ${u.caseId} | Token #${u.tokenNo} | HospNo ${u.hospNo} (${u.patientName}) | ${u.doctorName} | Queue=${u.queueStatusName}`);
   }
 
   console.log('\n4. Verifying Jan 15, 2026 OB/GYN ANC split (5 ANC / 6 Other Gynae)...');

@@ -65,24 +65,30 @@ export async function getHealthInfo() {
     SELECT
       @@VERSION AS sqlVersion,
       DB_NAME() AS dbName,
-      MIN(generatedTime) AS minConsultDate,
-      MAX(CASE WHEN generatedTime <= DATEADD(DAY, 1, GETDATE()) THEN generatedTime ELSE NULL END) AS maxConsultDate,
-      COUNT(*) AS totalCases
-    FROM dbo.qWaitingTokens WITH (NOLOCK)
-    WHERE CalledStatus = 2
-      AND HospNo > 0
-      AND Canceled_Date IS NULL
+      (SELECT MIN(d) FROM (
+        SELECT MIN(generatedTime) AS d FROM dbo.qWaitingTokens WITH (NOLOCK) WHERE CalledStatus = 2 AND HospNo > 0 AND Canceled_Date IS NULL
+        UNION ALL
+        SELECT MIN(ConsultDate) AS d FROM dbo.CaseDetail WITH (NOLOCK) WHERE HospNo > 0
+      ) x) AS minConsultDate,
+      (SELECT MAX(d) FROM (
+        SELECT MAX(CASE WHEN generatedTime <= DATEADD(DAY, 1, GETDATE()) THEN generatedTime ELSE NULL END) AS d FROM dbo.qWaitingTokens WITH (NOLOCK) WHERE CalledStatus = 2 AND HospNo > 0 AND Canceled_Date IS NULL
+        UNION ALL
+        SELECT MAX(CASE WHEN ConsultDate <= DATEADD(DAY, 1, GETDATE()) THEN ConsultDate ELSE NULL END) AS d FROM dbo.CaseDetail WITH (NOLOCK) WHERE HospNo > 0
+      ) y) AS maxConsultDate,
+      (SELECT COUNT(*) FROM dbo.CaseDetail WITH (NOLOCK)) AS totalCases
   `);
   const row = res.recordset[0] || {};
   const yearsRes = await pool.request().query(`
-    SELECT DISTINCT YEAR(generatedTime) AS Yr
-    FROM dbo.qWaitingTokens WITH (NOLOCK)
-    WHERE CalledStatus = 2
-      AND HospNo > 0
-      AND Canceled_Date IS NULL
-      AND generatedTime IS NOT NULL
-      AND YEAR(generatedTime) >= 2005
-      AND YEAR(generatedTime) <= YEAR(GETDATE())
+    SELECT Yr FROM (
+      SELECT DISTINCT YEAR(generatedTime) AS Yr
+      FROM dbo.qWaitingTokens WITH (NOLOCK)
+      WHERE CalledStatus = 2 AND HospNo > 0 AND Canceled_Date IS NULL AND generatedTime IS NOT NULL
+      UNION
+      SELECT DISTINCT YEAR(ConsultDate) AS Yr
+      FROM dbo.CaseDetail WITH (NOLOCK)
+      WHERE HospNo > 0 AND ConsultDate IS NOT NULL
+    ) u
+    WHERE Yr >= 2005 AND Yr <= YEAR(GETDATE())
     ORDER BY Yr DESC
   `);
   return {

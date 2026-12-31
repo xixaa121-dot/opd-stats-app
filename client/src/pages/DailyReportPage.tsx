@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Printer, RefreshCw } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Printer, RefreshCw } from 'lucide-react';
 import { getDailyReport } from '../api';
 import type { DailyReportResponse } from '../types';
 import { KpiCards } from '../components/KpiCards';
@@ -36,6 +36,7 @@ export function DailyReportPage({ defaultDate }: DailyReportPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showMissingCases, setShowMissingCases] = useState(true);
+  const [showUnconsultedCases, setShowUnconsultedCases] = useState(true);
 
   const load = useCallback(async (targetDate: string, refresh = false) => {
     setLoading(true);
@@ -213,6 +214,101 @@ export function DailyReportPage({ defaultDate }: DailyReportPageProps) {
                             {item.consultedAt ? (
                               <span className="text-slate-400 ml-1">
                                 ({String(item.consultedAt).slice(11, 16)})
+                              </span>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {data.unconsultedCaseEntries && data.unconsultedCaseEntries.length > 0 && (
+            <div className="no-print bg-sky-50 border border-sky-300 rounded-xl overflow-hidden shadow-xs">
+              <button
+                type="button"
+                onClick={() => setShowUnconsultedCases((v) => !v)}
+                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-sky-100/60 transition-colors"
+              >
+                <div className="flex items-center gap-2.5 text-sky-950">
+                  <AlertCircle className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold">
+                    Queue Status Not Consulted: {data.unconsultedCaseEntries.length} patient
+                    {data.unconsultedCaseEntries.length === 1 ? '' : 's'} with a saved Case Entry on {date}{' '}
+                    <span className="font-normal text-sky-800">(included in count)</span> whose queue status is not marked{' '}
+                    <span className="underline">Consulted</span>
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-800 shrink-0 ml-2">
+                  {showUnconsultedCases ? (
+                    <>
+                      Hide details <ChevronUp className="w-4 h-4" />
+                    </>
+                  ) : (
+                    <>
+                      Show details <ChevronDown className="w-4 h-4" />
+                    </>
+                  )}
+                </span>
+              </button>
+
+              {showUnconsultedCases && (
+                <div className="border-t border-sky-200 bg-white overflow-x-auto">
+                  <table className="w-full text-xs tabular-nums">
+                    <thead className="bg-sky-50/70 text-sky-950 border-b border-sky-200">
+                      <tr>
+                        <th className="text-left px-3 py-2 font-semibold">Case ID</th>
+                        <th className="text-left px-3 py-2 font-semibold">Token</th>
+                        <th className="text-left px-3 py-2 font-semibold">Hosp No</th>
+                        <th className="text-left px-3 py-2 font-semibold">Patient Name</th>
+                        <th className="text-center px-3 py-2 font-semibold">Sex / Age</th>
+                        <th className="text-left px-3 py-2 font-semibold">Doctor</th>
+                        <th className="text-left px-3 py-2 font-semibold">Department</th>
+                        <th className="text-left px-3 py-2 font-semibold">Queue Status</th>
+                        <th className="text-left px-3 py-2 font-semibold">Case Entered By</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-sky-100">
+                      {data.unconsultedCaseEntries.map((item) => (
+                        <tr key={`${item.hospNo}_${item.docId}`} className="hover:bg-sky-50/40">
+                          <td className="px-3 py-2 font-mono text-slate-700">{item.caseId}</td>
+                          <td className="px-3 py-2 font-mono text-slate-700">
+                            {item.tokenNo > 0 ? `#${item.tokenNo}` : '—'}
+                          </td>
+                          <td className="px-3 py-2 font-mono font-semibold text-slate-900">{item.hospNo}</td>
+                          <td className="px-3 py-2 font-medium text-slate-800">{item.patientName || '—'}</td>
+                          <td className="px-3 py-2 text-center text-slate-700">
+                            {item.sex} / {item.ageYears}y
+                          </td>
+                          <td className="px-3 py-2 text-slate-800">{item.doctorName}</td>
+                          <td className="px-3 py-2">
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-800">
+                              {item.departmentName}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                item.queueStatusId === 3
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : item.queueStatusId === 1
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : item.queueStatusId === 0
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {item.queueStatusName}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-slate-600">
+                            {item.createdBy || '—'}
+                            {item.consultDate ? (
+                              <span className="text-slate-400 ml-1">
+                                ({String(item.consultDate).slice(11, 16)})
                               </span>
                             ) : null}
                           </td>
