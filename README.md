@@ -12,14 +12,18 @@ Read-only web reporting application for Outpatient Department (OPD) consultation
   - **Specialty × Age Group Matrix (M/F)**, visual stacked bar charts, period trend chart, Ward/Outcome/Admitting Doctor breakdowns, Print/PDF, and multi-sheet `.xlsx` export (`IPD_Admissions_<period>.xlsx`) with live formulas.
 - **Foreign Patients Report:** Separate report for foreign patients (`ptInfo.RegAtoll = 23` / `FOREIGN`, no age grouping — strictly **Male / Female / Total & Specialties**) supporting **Daily**, **Monthly**, **Yearly**, and **Custom Date Range** periods across both **Foreign OPD Specialties** and **Foreign IPD Admissions**, plus a **Nationality / Country** breakdown, Print/PDF, and `.xlsx` export (`Foreign_Patients_<period>.xlsx`).
 - **Mapping Settings (Admin):** Manage `mpInfo.MPDesig` department rules, per-doctor overrides, and OB/GYN ANC ICD-10 prefix classification (`Z34`, `Z35`, `Z36`, `O`) without editing code.
-- **Role-Based Access Control (Admin & OPD Staff):** Salted `scrypt` password authentication with signed `HttpOnly` session cookies, an Admin **User Management** panel to create/manage staff accounts, and self-service password updates.
+- **Role-Based Access Control (Super Admin, Admin & OPD Staff):** Salted `scrypt` password authentication with signed `HttpOnly` session cookies and self-service password updates:
+  - **Super Admin:** Full access, and the **only** role allowed to manage accounts in **User Management**.
+  - **Admin:** Full access to OPD, Inpatient (IPD), Foreign Patients reports, Excel exports, and **Mapping Settings** (no User Management).
+  - **OPD Staff:** Access to **OPD Daily, Monthly & Yearly** reports and OPD Excel exports only (Inpatient, Foreign Patients, Mapping Settings, and User Management are hidden and blocked).
 
 ## Default Accounts (Seeded on First Start)
 
-Accounts are stored locally in `server/data/users.json` (gitignored). Change both default passwords right after signing in:
+Accounts are stored locally in `server/data/users.json` (gitignored). Change all default passwords right after signing in:
 
-- **Admin:** `admin` / `Admin@2026` (full access: reports, Excel exports, Mapping Settings, User Management)
-- **OPD Staff:** `opdstaff` / `Opd@2026` (view/print Daily, Monthly & Yearly reports + Excel exports)
+- **Super Admin:** `superadmin` / `SuperAdmin@2026` (full access + User Management)
+- **Admin:** `admin` / `Admin@2026` (all reports, exports & Mapping Settings)
+- **OPD Staff:** `opdstaff` / `Opd@2026` (OPD Daily, Monthly & Yearly reports + OPD Excel exports only)
 
 ## Setup
 

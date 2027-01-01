@@ -52,7 +52,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
           <div>
             <h2 className="text-base font-semibold text-slate-800">Sign in to continue</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Use your Admin or OPD Staff account credentials.
+              Use your Super Admin, Admin, or OPD Staff account credentials.
             </p>
           </div>
 

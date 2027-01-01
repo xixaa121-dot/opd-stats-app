@@ -138,9 +138,9 @@ router.put('/config/mappings', requireAdmin, (req, res) => {
   }
 });
 
-// --- Inpatient (IPD) Admission Reports ---
+// --- Inpatient (IPD) Admission Reports (Admin & Super Admin only) ---
 
-router.get('/ipd/report', requireAuth, async (req, res) => {
+router.get('/ipd/report', requireAdmin, async (req, res) => {
   try {
     const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const data = await getIpdAdmissionReport(
@@ -160,7 +160,7 @@ router.get('/ipd/report', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/ipd/export', requireAuth, async (req, res) => {
+router.get('/ipd/export', requireAdmin, async (req, res) => {
   try {
     const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const data = await getIpdAdmissionReport(
@@ -184,9 +184,9 @@ router.get('/ipd/export', requireAuth, async (req, res) => {
   }
 });
 
-// --- Foreign Patients Reports (No Age Grouping — Male / Female / Total & Specialties) ---
+// --- Foreign Patients Reports (Admin & Super Admin only — Male / Female / Total & Specialties) ---
 
-router.get('/foreign/report', requireAuth, async (req, res) => {
+router.get('/foreign/report', requireAdmin, async (req, res) => {
   try {
     const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const data = await getForeignPatientReport(
@@ -206,7 +206,7 @@ router.get('/foreign/report', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/foreign/export', requireAuth, async (req, res) => {
+router.get('/foreign/export', requireAdmin, async (req, res) => {
   try {
     const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const data = await getForeignPatientReport(

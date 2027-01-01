@@ -227,7 +227,7 @@ export interface MappingConfig {
   doctorOverrides: Record<string, string>;
 }
 
-export type UserRole = 'admin' | 'staff';
+export type UserRole = 'superadmin' | 'admin' | 'staff';
 
 export interface AppUser {
   id: string;

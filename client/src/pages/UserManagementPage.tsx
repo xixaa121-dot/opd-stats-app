@@ -19,6 +19,12 @@ import {
 } from '../api';
 import type { AppUser, UserRole } from '../types';
 
+const ROLE_LABELS: Record<UserRole, string> = {
+  superadmin: 'Super Admin',
+  admin: 'Admin',
+  staff: 'OPD Staff'
+};
+
 interface UserManagementPageProps {
   currentUser: AppUser;
 }
@@ -69,7 +75,7 @@ export function UserManagementPage({ currentUser }: UserManagementPageProps) {
       setPassword('');
       setMessage({
         type: 'ok',
-        text: `Created ${res.user.role === 'admin' ? 'Admin' : 'OPD Staff'} user "${res.user.username}".`
+        text: `Created ${ROLE_LABELS[res.user.role]} user "${res.user.username}".`
       });
     } catch (err) {
       setMessage({ type: 'err', text: err instanceof Error ? err.message : 'Failed to create user' });
@@ -97,7 +103,7 @@ export function UserManagementPage({ currentUser }: UserManagementPageProps) {
     try {
       const res = await updateUser(u.id, { role: nextRole });
       setUsers((prev) => prev.map((x) => (x.id === u.id ? res.user : x)));
-      setMessage({ type: 'ok', text: `Updated role for ${res.user.username} to ${nextRole}.` });
+      setMessage({ type: 'ok', text: `Updated role for ${res.user.username} to ${ROLE_LABELS[nextRole]}.` });
     } catch (err) {
       setMessage({ type: 'err', text: err instanceof Error ? err.message : 'Failed to update role' });
     }
@@ -138,9 +144,11 @@ export function UserManagementPage({ currentUser }: UserManagementPageProps) {
         <div className="flex items-center gap-2.5">
           <Users className="w-5 h-5 text-teal-600" />
           <div>
-            <h2 className="text-sm font-semibold text-slate-800">User Management</h2>
+            <h2 className="text-sm font-semibold text-slate-800">User Management (Super Admin Only)</h2>
             <p className="text-xs text-slate-500">
-              Create and manage Admin and OPD Staff accounts. OPD Staff can view/print Daily, Monthly & Yearly reports and export Excel files; only Admins can change mappings or users.
+              <strong>Super Admin:</strong> full access including User Management.{' '}
+              <strong>Admin:</strong> OPD, Inpatient (IPD), Foreign Patients reports &amp; Mapping Settings.{' '}
+              <strong>OPD Staff:</strong> OPD Daily, Monthly &amp; Yearly reports only.
             </p>
           </div>
         </div>
@@ -197,8 +205,9 @@ export function UserManagementPage({ currentUser }: UserManagementPageProps) {
               onChange={(e) => setRole(e.target.value as UserRole)}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
             >
-              <option value="staff">OPD Staff (Reports & Excel)</option>
-              <option value="admin">Admin (Full Access)</option>
+              <option value="staff">OPD Staff (OPD Reports Only)</option>
+              <option value="admin">Admin (All Reports &amp; Mappings)</option>
+              <option value="superadmin">Super Admin (Full + User Management)</option>
             </select>
           </div>
           <div>
@@ -268,13 +277,16 @@ export function UserManagementPage({ currentUser }: UserManagementPageProps) {
                           disabled={isSelf}
                           onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
                           className={`px-2 py-1 text-xs rounded-md border font-medium ${
-                            u.role === 'admin'
+                            u.role === 'superadmin'
+                              ? 'bg-amber-50 border-amber-300 text-amber-900'
+                              : u.role === 'admin'
                               ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
                               : 'bg-slate-50 border-slate-200 text-slate-700'
                           } disabled:opacity-60`}
                         >
                           <option value="staff">OPD Staff</option>
                           <option value="admin">Admin</option>
+                          <option value="superadmin">Super Admin</option>
                         </select>
                       </td>
                       <td className="px-4 py-2.5">

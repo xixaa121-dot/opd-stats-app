@@ -11,7 +11,7 @@ import {
   resetUserPassword,
   updateUser
 } from '../services/authService.js';
-import { requireAdmin, requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -93,13 +93,13 @@ router.post('/change-password', requireAuth, (req, res) => {
   }
 });
 
-// --- Admin User Management Routes ---
+// --- Super Admin Only User Management Routes ---
 
-router.get('/users', requireAdmin, (_req, res) => {
+router.get('/users', requireSuperAdmin, (_req, res) => {
   res.json({ users: listUsers() });
 });
 
-router.post('/users', requireAdmin, (req, res) => {
+router.post('/users', requireSuperAdmin, (req, res) => {
   try {
     const user = createUser(req.body || {});
     res.status(201).json({ ok: true, user });
@@ -108,7 +108,7 @@ router.post('/users', requireAdmin, (req, res) => {
   }
 });
 
-router.put('/users/:id', requireAdmin, (req, res) => {
+router.put('/users/:id', requireSuperAdmin, (req, res) => {
   try {
     const user = updateUser(req.params.id, req.body || {}, req.user.id);
     res.json({ ok: true, user });
@@ -117,7 +117,7 @@ router.put('/users/:id', requireAdmin, (req, res) => {
   }
 });
 
-router.post('/users/:id/reset-password', requireAdmin, (req, res) => {
+router.post('/users/:id/reset-password', requireSuperAdmin, (req, res) => {
   try {
     const { newPassword } = req.body || {};
     const user = resetUserPassword(req.params.id, newPassword);
@@ -127,7 +127,7 @@ router.post('/users/:id/reset-password', requireAdmin, (req, res) => {
   }
 });
 
-router.delete('/users/:id', requireAdmin, (req, res) => {
+router.delete('/users/:id', requireSuperAdmin, (req, res) => {
   try {
     const result = deleteUser(req.params.id, req.user.id);
     res.json({ ok: true, ...result });

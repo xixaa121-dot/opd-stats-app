@@ -4,6 +4,7 @@ import {
   BedDouble,
   CalendarDays,
   CalendarRange,
+  Crown,
   Database,
   Globe,
   KeyRound,
@@ -53,7 +54,11 @@ export function App() {
       setHealth(null);
       return;
     }
-    if (user.role !== 'admin' && (tab === 'settings' || tab === 'users')) {
+    const canManageUsers = user.role === 'superadmin';
+    const canAccessAdmin = user.role === 'superadmin' || user.role === 'admin';
+    if (!canManageUsers && tab === 'users') {
+      setTab('daily');
+    } else if (!canAccessAdmin && (tab === 'inpatient' || tab === 'foreign' || tab === 'settings')) {
       setTab('daily');
     }
     getHealth()
@@ -96,17 +101,29 @@ export function App() {
     ? health.ipdAvailableYears
     : availableYears;
 
-  const isAdmin = user.role === 'admin';
-  const tabs: { key: TabKey; label: string; icon: typeof CalendarDays; adminOnly?: boolean; accent?: 'indigo' | 'amber' }[] = [
+  const isSuperAdmin = user.role === 'superadmin';
+  const isAdminOrAbove = user.role === 'superadmin' || user.role === 'admin';
+  const tabs: {
+    key: TabKey;
+    label: string;
+    icon: typeof CalendarDays;
+    adminOnly?: boolean;
+    superAdminOnly?: boolean;
+    accent?: 'indigo' | 'amber';
+  }[] = [
     { key: 'daily', label: 'OPD Daily', icon: CalendarDays },
     { key: 'monthly', label: 'OPD Monthly', icon: CalendarRange },
     { key: 'yearly', label: 'OPD Yearly', icon: BarChart3 },
-    { key: 'inpatient', label: 'Inpatient (IPD)', icon: BedDouble, accent: 'indigo' },
-    { key: 'foreign', label: 'Foreign Patients', icon: Globe, accent: 'amber' },
+    { key: 'inpatient', label: 'Inpatient (IPD)', icon: BedDouble, adminOnly: true, accent: 'indigo' },
+    { key: 'foreign', label: 'Foreign Patients', icon: Globe, adminOnly: true, accent: 'amber' },
     { key: 'settings', label: 'Mapping Settings', icon: Settings2, adminOnly: true },
-    { key: 'users', label: 'User Management', icon: Users, adminOnly: true }
+    { key: 'users', label: 'User Management', icon: Users, superAdminOnly: true }
   ];
-  const visibleTabs = tabs.filter((t) => !t.adminOnly || isAdmin);
+  const visibleTabs = tabs.filter((t) => {
+    if (t.superAdminOnly) return isSuperAdmin;
+    if (t.adminOnly) return isAdminOrAbove;
+    return true;
+  });
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -152,7 +169,9 @@ export function App() {
             </div>
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200">
-              {isAdmin ? (
+              {isSuperAdmin ? (
+                <Crown className="w-3.5 h-3.5 text-amber-300" />
+              ) : isAdminOrAbove ? (
                 <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
               ) : (
                 <UserIcon className="w-3.5 h-3.5 text-sky-300" />
@@ -160,15 +179,19 @@ export function App() {
               <span className="font-medium">{user.fullName}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-bold ${
-                  isAdmin ? 'bg-teal-500/20 text-teal-200' : 'bg-sky-500/20 text-sky-200'
+                  isSuperAdmin
+                    ? 'bg-amber-500/20 text-amber-200'
+                    : isAdminOrAbove
+                    ? 'bg-teal-500/20 text-teal-200'
+                    : 'bg-sky-500/20 text-sky-200'
                 }`}
               >
-                {isAdmin ? 'Admin' : 'OPD Staff'}
+                {isSuperAdmin ? 'Super Admin' : isAdminOrAbove ? 'Admin' : 'OPD Staff'}
               </span>
             </div>
 
             <NotificationBell
-              isAdmin={isAdmin}
+              isAdmin={isAdminOrAbove}
               onOpenDate={(dt) => {
                 setJumpDate(dt);
                 setTab('daily');
@@ -225,7 +248,7 @@ export function App() {
                   <Icon className="w-4 h-4" />
                   {t.label}
                 </button>
-                {t.key === 'foreign' && isAdmin && (
+                {t.key === 'foreign' && isAdminOrAbove && (
                   <span className="h-5 w-px bg-slate-700 mx-1.5" aria-hidden="true" />
                 )}
               </div>
@@ -257,7 +280,7 @@ export function App() {
             defaultYear={defaultYear || 2026}
           />
         )}
-        {tab === 'inpatient' && (
+        {tab === 'inpatient' && isAdminOrAbove && (
           <InpatientReportPage
             key={`ipd-${maxAdmitDateStr}`}
             availableYears={ipdAvailableYears}
@@ -266,7 +289,7 @@ export function App() {
             defaultMonth={ipdDefaultMonth || 12}
           />
         )}
-        {tab === 'foreign' && (
+        {tab === 'foreign' && isAdminOrAbove && (
           <ForeignPatientsReportPage
             key={`foreign-${maxDateStr}`}
             availableYears={availableYears}
@@ -275,13 +298,13 @@ export function App() {
             defaultMonth={defaultMonth || 12}
           />
         )}
-        {tab === 'settings' && isAdmin && (
+        {tab === 'settings' && isAdminOrAbove && (
           <MappingSettingsPage
             availableYears={availableYears}
             defaultYear={defaultYear || 2026}
           />
         )}
-        {tab === 'users' && isAdmin && <UserManagementPage currentUser={user} />}
+        {tab === 'users' && isSuperAdmin && <UserManagementPage currentUser={user} />}
       </main>
 
       {showChangePw && (

@@ -73,14 +73,45 @@ function writeUsersFile(users) {
 
 export function ensureSeedUsers() {
   ensureDataDir();
-  if (fs.existsSync(USERS_PATH)) {
-    return;
-  }
   const now = new Date().toISOString();
+  const defaultSuperAdminPass = process.env.DEFAULT_SUPERADMIN_PASSWORD || 'SuperAdmin@2026';
   const defaultAdminPass = process.env.DEFAULT_ADMIN_PASSWORD || 'Admin@2026';
   const defaultStaffPass = process.env.DEFAULT_STAFF_PASSWORD || 'Opd@2026';
 
+  if (fs.existsSync(USERS_PATH)) {
+    const parsed = JSON.parse(fs.readFileSync(USERS_PATH, 'utf8'));
+    const existing = Array.isArray(parsed.users) ? parsed.users : [];
+    const hasSuperAdmin = existing.some((u) => u.role === 'superadmin' || u.username === 'superadmin');
+    if (!hasSuperAdmin) {
+      existing.unshift({
+        id: crypto.randomUUID(),
+        username: 'superadmin',
+        fullName: 'Super Administrator',
+        role: 'superadmin',
+        active: true,
+        passwordHash: hashPassword(defaultSuperAdminPass),
+        createdAt: now,
+        updatedAt: now,
+        lastLoginAt: null
+      });
+      writeUsersFile(existing);
+      console.log('[Auth] Added default superadmin user to existing server/data/users.json');
+    }
+    return;
+  }
+
   const initialUsers = [
+    {
+      id: crypto.randomUUID(),
+      username: 'superadmin',
+      fullName: 'Super Administrator',
+      role: 'superadmin',
+      active: true,
+      passwordHash: hashPassword(defaultSuperAdminPass),
+      createdAt: now,
+      updatedAt: now,
+      lastLoginAt: null
+    },
     {
       id: crypto.randomUUID(),
       username: 'admin',
@@ -106,7 +137,7 @@ export function ensureSeedUsers() {
   ];
 
   writeUsersFile(initialUsers);
-  console.log('[Auth] Seeded default users (admin, opdstaff) in server/data/users.json');
+  console.log('[Auth] Seeded default users (superadmin, admin, opdstaff) in server/data/users.json');
 }
 
 function readAllUsersRaw() {
@@ -155,8 +186,8 @@ function validatePassword(password) {
 }
 
 function validateRole(role) {
-  if (role !== 'admin' && role !== 'staff') {
-    throw new Error('Role must be either "admin" or "staff".');
+  if (role !== 'superadmin' && role !== 'admin' && role !== 'staff') {
+    throw new Error('Role must be "superadmin", "admin", or "staff".');
   }
   return role;
 }
@@ -204,13 +235,20 @@ export function updateUser(id, updates, actingUserId) {
   if (target.id === actingUserId && !nextActive) {
     throw new Error('You cannot deactivate your own account.');
   }
-  if (target.id === actingUserId && nextRole !== 'admin') {
-    throw new Error('You cannot remove your own Admin role.');
+  if (target.id === actingUserId && nextRole !== 'superadmin') {
+    throw new Error('You cannot remove your own Super Admin role.');
   }
 
-  const otherActiveAdmins = users.filter((u) => u.id !== target.id && u.role === 'admin' && u.active).length;
-  if (target.role === 'admin' && target.active && (!nextActive || nextRole !== 'admin') && otherActiveAdmins === 0) {
-    throw new Error('At least one active Admin account must remain.');
+  const otherActiveSuperAdmins = users.filter(
+    (u) => u.id !== target.id && u.role === 'superadmin' && u.active
+  ).length;
+  if (
+    target.role === 'superadmin' &&
+    target.active &&
+    (!nextActive || nextRole !== 'superadmin') &&
+    otherActiveSuperAdmins === 0
+  ) {
+    throw new Error('At least one active Super Admin account must remain.');
   }
 
   target.fullName = nextFullName;
@@ -256,9 +294,11 @@ export function deleteUser(id, actingUserId) {
   if (target.id === actingUserId) {
     throw new Error('You cannot delete your own account.');
   }
-  const otherActiveAdmins = users.filter((u) => u.id !== target.id && u.role === 'admin' && u.active).length;
-  if (target.role === 'admin' && target.active && otherActiveAdmins === 0) {
-    throw new Error('At least one active Admin account must remain.');
+  const otherActiveSuperAdmins = users.filter(
+    (u) => u.id !== target.id && u.role === 'superadmin' && u.active
+  ).length;
+  if (target.role === 'superadmin' && target.active && otherActiveSuperAdmins === 0) {
+    throw new Error('At least one active Super Admin account must remain.');
   }
 
   users.splice(idx, 1);

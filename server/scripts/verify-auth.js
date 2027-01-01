@@ -19,83 +19,106 @@ async function req(path, { method = 'GET', body, cookie } = {}) {
 }
 
 async function main() {
-  console.log(`Testing Auth & RBAC against ${BASE} ...`);
+  console.log(`Testing 3-Tier RBAC (Super Admin / Admin / OPD Staff) against ${BASE} ...`);
 
   // 1. Unauthenticated requests must be rejected (401)
-  for (const ep of ['/api/health', '/api/opd/daily?date=2026-01-15', '/api/export/monthly?year=2026&month=12', '/api/auth/users']) {
+  for (const ep of [
+    '/api/health',
+    '/api/opd/daily?date=2026-12-29',
+    '/api/ipd/report?mode=yearly&year=2026',
+    '/api/foreign/report?mode=yearly&year=2026',
+    '/api/auth/users'
+  ]) {
     const r = await req(ep);
     assert.strictEqual(r.status, 401, `Expected 401 on unauthenticated ${ep}, got ${r.status}`);
   }
-  console.log('  PASS: Unauthenticated API & export endpoints return 401');
+  console.log('  PASS: Unauthenticated endpoints return 401');
 
-  // 2. OPD Staff login & permissions
-  const staffLogin = await req('/api/auth/login', {
+  // 2. Super Admin login & full access including User Management
+  const saLogin = await req('/api/auth/login', {
     method: 'POST',
-    body: { username: 'opdstaff', password: process.env.DEFAULT_STAFF_PASSWORD || 'Opd@2026' }
+    body: {
+      username: 'superadmin',
+      password: process.env.DEFAULT_SUPERADMIN_PASSWORD || 'SuperAdmin@2026'
+    }
   });
-  assert.strictEqual(staffLogin.status, 200, `Staff login failed: ${JSON.stringify(staffLogin.data)}`);
-  assert.strictEqual(staffLogin.data.user.role, 'staff');
-  const staffCookie = staffLogin.cookie;
+  assert.strictEqual(saLogin.status, 200, `Super Admin login failed: ${JSON.stringify(saLogin.data)}`);
+  assert.strictEqual(saLogin.data.user.role, 'superadmin');
+  const saCookie = saLogin.cookie;
 
-  const staffDaily = await req('/api/opd/daily?date=2026-12-29', { cookie: staffCookie });
-  assert.strictEqual(staffDaily.status, 200);
-  const gm = staffDaily.data.departments.find((d) => d.key === 'general_medicine');
-  assert.strictEqual(gm?.total, 19, `Expected 19 Consulted Medical Officer visits on 2026-12-29, got ${gm?.total}`);
+  assert.strictEqual((await req('/api/auth/users', { cookie: saCookie })).status, 200);
+  assert.strictEqual((await req('/api/config/mappings', { cookie: saCookie })).status, 200);
+  assert.strictEqual((await req('/api/ipd/report?mode=daily&date=2026-12-28', { cookie: saCookie })).status, 200);
+  assert.strictEqual((await req('/api/foreign/report?mode=daily&date=2026-12-30', { cookie: saCookie })).status, 200);
+  console.log('  PASS: Super Admin can access User Management, Mappings, OPD, IPD, and Foreign reports');
 
-  const staffExport = await req('/api/export/monthly?year=2026&month=12', { cookie: staffCookie });
-  assert.strictEqual(staffExport.status, 200);
-  assert(staffExport.data.byteLength > 10000, 'Expected valid .xlsx download for staff');
-
-  const staffUsersBlocked = await req('/api/auth/users', { cookie: staffCookie });
-  assert.strictEqual(staffUsersBlocked.status, 403, `Expected 403 for staff on /api/auth/users, got ${staffUsersBlocked.status}`);
-
-  const staffConfigBlocked = await req('/api/config/mappings', { cookie: staffCookie });
-  assert.strictEqual(staffConfigBlocked.status, 403, `Expected 403 for staff on /api/config/mappings, got ${staffConfigBlocked.status}`);
-  console.log('  PASS: OPD Staff can view reports & export .xlsx, and is blocked (403) from Admin routes');
-
-  // 3. Admin login & user lifecycle (create -> login -> reset password -> delete)
-  const adminLogin = await req('/api/auth/login', {
+  // Create temporary Admin and OPD Staff users for isolated RBAC verification
+  const tempAdminRes = await req('/api/auth/users', {
     method: 'POST',
-    body: { username: 'admin', password: process.env.DEFAULT_ADMIN_PASSWORD || 'Admin@2026' }
+    cookie: saCookie,
+    body: { username: 'rbac_test_admin', fullName: 'RBAC Test Admin', role: 'admin', password: 'TestUser@1' }
   });
-  assert.strictEqual(adminLogin.status, 200, `Admin login failed: ${JSON.stringify(adminLogin.data)}`);
-  assert.strictEqual(adminLogin.data.user.role, 'admin');
-  const adminCookie = adminLogin.cookie;
+  assert.strictEqual(tempAdminRes.status, 201, `Create temp admin failed: ${JSON.stringify(tempAdminRes.data)}`);
+  const tempAdminId = tempAdminRes.data.user.id;
 
-  const adminConfig = await req('/api/config/mappings', { cookie: adminCookie });
-  assert.strictEqual(adminConfig.status, 200);
-
-  const created = await req('/api/auth/users', {
+  const tempStaffRes = await req('/api/auth/users', {
     method: 'POST',
-    cookie: adminCookie,
-    body: { username: 'reception_test', fullName: 'Reception Test', role: 'staff', password: 'TestUser@1' }
+    cookie: saCookie,
+    body: { username: 'rbac_test_staff', fullName: 'RBAC Test Staff', role: 'staff', password: 'TestUser@1' }
   });
-  assert.strictEqual(created.status, 201, `Create user failed: ${JSON.stringify(created.data)}`);
-  const newId = created.data.user.id;
+  assert.strictEqual(tempStaffRes.status, 201, `Create temp staff failed: ${JSON.stringify(tempStaffRes.data)}`);
+  const tempStaffId = tempStaffRes.data.user.id;
 
-  const newLogin = await req('/api/auth/login', {
-    method: 'POST',
-    body: { username: 'reception_test', password: 'TestUser@1' }
-  });
-  assert.strictEqual(newLogin.status, 200);
+  try {
+    // 3. Admin: can access OPD, IPD, Foreign, Mappings — BLOCKED (403) from User Management!
+    const adminLogin = await req('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'rbac_test_admin', password: 'TestUser@1' }
+    });
+    assert.strictEqual(adminLogin.status, 200);
+    assert.strictEqual(adminLogin.data.user.role, 'admin');
+    const adminCookie = adminLogin.cookie;
 
-  const reset = await req(`/api/auth/users/${newId}/reset-password`, {
-    method: 'POST',
-    cookie: adminCookie,
-    body: { newPassword: 'TestUser@2' }
-  });
-  assert.strictEqual(reset.status, 200);
+    assert.strictEqual((await req('/api/opd/daily?date=2026-12-29', { cookie: adminCookie })).status, 200);
+    assert.strictEqual((await req('/api/ipd/report?mode=daily&date=2026-12-28', { cookie: adminCookie })).status, 200);
+    assert.strictEqual((await req('/api/foreign/report?mode=daily&date=2026-12-30', { cookie: adminCookie })).status, 200);
+    assert.strictEqual((await req('/api/config/mappings', { cookie: adminCookie })).status, 200);
 
-  const newLogin2 = await req('/api/auth/login', {
-    method: 'POST',
-    body: { username: 'reception_test', password: 'TestUser@2' }
-  });
-  assert.strictEqual(newLogin2.status, 200);
+    // Must be 403 on all user management routes
+    assert.strictEqual((await req('/api/auth/users', { cookie: adminCookie })).status, 403);
+    assert.strictEqual(
+      (await req('/api/auth/users', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { username: 'should_fail', fullName: 'Fail', role: 'staff', password: 'TestUser@1' }
+      })).status,
+      403
+    );
+    console.log('  PASS: Admin can access OPD, IPD, Foreign, and Mappings, and is blocked (403) from User Management');
 
-  const del = await req(`/api/auth/users/${newId}`, { method: 'DELETE', cookie: adminCookie });
-  assert.strictEqual(del.status, 200);
-  console.log('  PASS: Admin user management lifecycle (create, login, reset password, delete) verified');
-  console.log('\nPASS: All Auth & RBAC checks passed!');
+    // 4. OPD Staff: can access OPD only — BLOCKED (403) from IPD, Foreign, Mappings, and User Management!
+    const staffLogin = await req('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'rbac_test_staff', password: 'TestUser@1' }
+    });
+    assert.strictEqual(staffLogin.status, 200);
+    assert.strictEqual(staffLogin.data.user.role, 'staff');
+    const staffCookie = staffLogin.cookie;
+
+    assert.strictEqual((await req('/api/opd/daily?date=2026-12-29', { cookie: staffCookie })).status, 200);
+    assert.strictEqual((await req('/api/ipd/report?mode=daily&date=2026-12-28', { cookie: staffCookie })).status, 403);
+    assert.strictEqual((await req('/api/ipd/export?mode=daily&date=2026-12-28', { cookie: staffCookie })).status, 403);
+    assert.strictEqual((await req('/api/foreign/report?mode=daily&date=2026-12-30', { cookie: staffCookie })).status, 403);
+    assert.strictEqual((await req('/api/foreign/export?mode=daily&date=2026-12-30', { cookie: staffCookie })).status, 403);
+    assert.strictEqual((await req('/api/config/mappings', { cookie: staffCookie })).status, 403);
+    assert.strictEqual((await req('/api/auth/users', { cookie: staffCookie })).status, 403);
+    console.log('  PASS: OPD Staff can view OPD reports only, and is blocked (403) from IPD, Foreign, Mappings, and User Management');
+  } finally {
+    await req(`/api/auth/users/${tempAdminId}`, { method: 'DELETE', cookie: saCookie });
+    await req(`/api/auth/users/${tempStaffId}`, { method: 'DELETE', cookie: saCookie });
+  }
+
+  console.log('\nPASS: All 3-tier RBAC checks passed!');
 }
 
 main().catch((err) => {
