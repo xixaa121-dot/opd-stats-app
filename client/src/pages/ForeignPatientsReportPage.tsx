@@ -344,7 +344,7 @@ export function ForeignPatientsReportPage({
       ) : data ? (
         <>
           {/* KPI Summary Cards — Male / Female / Total ONLY (no age groups) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print-break-avoid">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print-kpi-grid-4 print-break-avoid">
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
               <div className="flex items-center justify-between text-slate-500 text-xs font-medium uppercase tracking-wide">
                 <span>Foreign OPD Visits</span>
@@ -400,9 +400,9 @@ export function ForeignPatientsReportPage({
           </div>
 
           {/* Primary Tables: (1) Foreign OPD Specialties & (2) Foreign IPD Specialties */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 print-two-col">
             {/* Table 1: Foreign OPD by Specialty */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col print-break-avoid">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col print-normal-table print-break-avoid">
               <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-800">
@@ -501,7 +501,7 @@ export function ForeignPatientsReportPage({
             </div>
 
             {/* Table 2: Foreign IPD Admissions by Specialty */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col print-break-avoid">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col print-normal-table print-break-avoid">
               <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-800">
@@ -657,7 +657,11 @@ export function ForeignPatientsReportPage({
 
           {/* Country / Nationality Breakdown (OPD & IPD, Male / Female / Total) */}
           {data.nationalities.length > 0 && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-break-avoid">
+            <div
+              className={`bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-normal-table ${
+                showNationalities ? '' : 'no-print'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setShowNationalities((v) => !v)}

@@ -11,20 +11,26 @@ export function DoctorBreakdownTable({ doctors, defaultExpanded = false }: Docto
   const [open, setOpen] = useState(defaultExpanded);
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden no-print">
+    <div
+      className={`bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-normal-table ${
+        open ? '' : 'no-print'
+      }`}
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="w-full px-4 py-3 flex items-center justify-between bg-slate-50/70 hover:bg-slate-100/70 transition-colors text-left"
       >
         <div className="flex items-center gap-2">
-          {open ? <ChevronDown className="w-4 h-4 text-slate-500" /> : <ChevronRight className="w-4 h-4 text-slate-500" />}
+          <span className="no-print">
+            {open ? <ChevronDown className="w-4 h-4 text-slate-500" /> : <ChevronRight className="w-4 h-4 text-slate-500" />}
+          </span>
           <Stethoscope className="w-4 h-4 text-teal-600" />
           <span className="text-sm font-semibold text-slate-800">
             Consultations by Doctor ({doctors.length} clinician rows)
           </span>
         </div>
-        <span className="text-xs text-slate-500">{open ? 'Click to collapse' : 'Click to expand'}</span>
+        <span className="no-print text-xs text-slate-500">{open ? 'Click to collapse' : 'Click to expand'}</span>
       </button>
 
       {open && (

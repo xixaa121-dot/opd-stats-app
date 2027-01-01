@@ -355,9 +355,9 @@ export function InpatientReportPage({
           />
 
           {/* Primary Two Requested Tables: (1) Age Groups M/F/Total and (2) Specialty M/F/Total */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 print-two-col">
             {/* Table 1: Admissions by Age Group (Male / Female / Total) */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-break-avoid">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-normal-table print-break-avoid">
               <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70">
                 <h3 className="text-sm font-semibold text-slate-800">
                   1. Admissions by Age Group (Male / Female / Total)
@@ -477,7 +477,7 @@ export function InpatientReportPage({
             </div>
 
             {/* Table 2: Admissions Under Specialty (Male / Female / Total) */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col print-break-avoid">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col print-normal-table print-break-avoid">
               <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-800">
@@ -669,11 +669,15 @@ export function InpatientReportPage({
           />
 
           {/* Collapsible Secondary Breakdowns: Wards, Outcomes, Admitting Doctors */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div
+            className={`bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-normal-table ${
+              showSecondary ? '' : 'no-print'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setShowSecondary((v) => !v)}
-              className="no-print w-full px-4 py-3 flex items-center justify-between bg-slate-50/70 hover:bg-slate-100/70 text-left"
+              className="w-full px-4 py-3 flex items-center justify-between bg-slate-50/70 hover:bg-slate-100/70 text-left"
             >
               <div>
                 <h3 className="text-sm font-semibold text-slate-800">
@@ -683,7 +687,7 @@ export function InpatientReportPage({
                   {data.wards.length} ward{data.wards.length === 1 ? '' : 's'} · {data.outcomes.length} status outcome{data.outcomes.length === 1 ? '' : 's'} · {data.doctors.length} admitting doctor row{data.doctors.length === 1 ? '' : 's'}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+              <span className="no-print inline-flex items-center gap-1 text-xs font-medium text-slate-600">
                 {showSecondary ? (
                   <>
                     Hide <ChevronUp className="w-4 h-4" />

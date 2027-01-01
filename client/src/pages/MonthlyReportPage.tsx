@@ -194,7 +194,7 @@ export function MonthlyReportPage({ availableYears, defaultYear, defaultMonth }:
               totals={data.totals}
             />
           ) : (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-table-wrap">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-table-wrap print-wide-table">
               <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70">
                 <h3 className="text-sm font-semibold text-slate-800">
                   Day-by-Day Department Grid — {monthLabel}

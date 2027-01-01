@@ -17,7 +17,7 @@ export function KpiCards({ totals, subtitle, totalLabel = 'Total Patients' }: Kp
   const adultsTotal = totals.adultsM + totals.adultsF;
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 print-break-avoid">
+    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 print-kpi-grid-5 print-break-avoid">
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
         <div className="flex items-center justify-between text-slate-500 text-xs font-medium uppercase tracking-wide">
           <span>{totalLabel}</span>

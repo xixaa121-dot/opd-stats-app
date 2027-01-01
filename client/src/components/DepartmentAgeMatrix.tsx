@@ -31,7 +31,7 @@ export function DepartmentAgeMatrix({
   const hiddenCount = departments.length - visibleDepts.length;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-table-wrap">
+    <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden print-table-wrap print-wide-table">
       <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
         <div>
           <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
