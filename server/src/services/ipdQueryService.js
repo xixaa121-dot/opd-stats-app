@@ -1,5 +1,6 @@
 import { getPool, sql } from '../db.js';
 import { AGE_BANDS, MONTH_FULL, MONTH_SHORT, daysInMonth, getAgeBandKey, pad2 } from '../constants.js';
+import { resolveDepartmentKey } from './mappingEngine.js';
 
 const CACHE_TTL_CURRENT_MS = Number(process.env.CACHE_TTL_CURRENT_SEC || 60) * 1000;
 const CACHE_TTL_HISTORICAL_MS = Number(process.env.CACHE_TTL_HISTORICAL_SEC || 600) * 1000;
@@ -58,10 +59,18 @@ export const IPD_SPECIALTY_CATALOG = [
     matchers: ['general', 'general medicine', 'medicine']
   },
   {
+    key: 'internal_medicine',
+    name: 'Internal Medicine (Physician)',
+    shortName: 'Internal Med',
+    order: 2,
+    badgeColor: '#4d7c0f',
+    matchers: ['internal medicine', 'internal medicine (physician)', 'physician']
+  },
+  {
     key: 'paediatrics',
     name: 'Paediatrics',
     shortName: 'Paeds',
-    order: 2,
+    order: 3,
     badgeColor: '#16a34a',
     matchers: ['paediatrics', 'pediatrics']
   },
@@ -69,7 +78,7 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'obgyn',
     name: 'Obstetrics & Gynaecology',
     shortName: 'OB/GYN',
-    order: 3,
+    order: 4,
     badgeColor: '#db2777',
     matchers: [
       'obsteric and gynocology',
@@ -86,7 +95,7 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'surgical',
     name: 'Surgical',
     shortName: 'Surgical',
-    order: 4,
+    order: 5,
     badgeColor: '#ea580c',
     matchers: ['surgical', 'surgery', 'general surgery']
   },
@@ -94,7 +103,7 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'orthopedic',
     name: 'Orthopaedic',
     shortName: 'Ortho',
-    order: 5,
+    order: 6,
     badgeColor: '#7c3aed',
     matchers: ['orthopedic', 'orthopaedic', 'orthopedics', 'orthopaedics']
   },
@@ -102,7 +111,7 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'psychiatric',
     name: 'Psychiatric',
     shortName: 'Psych',
-    order: 6,
+    order: 7,
     badgeColor: '#9333ea',
     matchers: ['psychiatric', 'psychiatry']
   },
@@ -110,7 +119,7 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'ent',
     name: 'E.N.T',
     shortName: 'ENT',
-    order: 7,
+    order: 8,
     badgeColor: '#0d9488',
     matchers: ['e.n.t', 'ent']
   },
@@ -118,7 +127,7 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'ophthalmology',
     name: 'Ophthalmology',
     shortName: 'Ophth',
-    order: 8,
+    order: 9,
     badgeColor: '#ca8a04',
     matchers: ['ophthalmology', 'eye']
   },
@@ -126,15 +135,30 @@ export const IPD_SPECIALTY_CATALOG = [
     key: 'dental',
     name: 'Dental',
     shortName: 'Dental',
-    order: 9,
+    order: 10,
     badgeColor: '#4f46e5',
     matchers: ['dental']
   }
 ];
 
-function resolveSpecialtyMeta(rawName) {
+export function resolveSpecialtyMeta(rawName, doctorDesig = '', docId = '') {
   const cleaned = String(rawName || '').trim();
+  const isPhysician =
+    resolveDepartmentKey(docId, doctorDesig, false) === 'internal_medicine' ||
+    /physician|internal\s*med/i.test(String(doctorDesig || ''));
+
+  const internalMedSpec = IPD_SPECIALTY_CATALOG.find((s) => s.key === 'internal_medicine');
+
   if (!cleaned) {
+    if (isPhysician && internalMedSpec) {
+      return {
+        key: internalMedSpec.key,
+        name: internalMedSpec.name,
+        shortName: internalMedSpec.shortName,
+        order: internalMedSpec.order,
+        badgeColor: internalMedSpec.badgeColor
+      };
+    }
     return {
       key: 'unspecified',
       name: 'Unspecified',
@@ -146,6 +170,17 @@ function resolveSpecialtyMeta(rawName) {
   const lower = cleaned.toLowerCase().replace(/\s+/g, ' ');
   for (const spec of IPD_SPECIALTY_CATALOG) {
     if (spec.matchers.includes(lower)) {
+      // HIS tblIPDTypeOfAdmission has no separate Internal Medicine option — Specialist Physicians
+      // are admitted under "General". Split those out into Internal Medicine (Physician).
+      if (spec.key === 'general' && isPhysician && internalMedSpec) {
+        return {
+          key: internalMedSpec.key,
+          name: internalMedSpec.name,
+          shortName: internalMedSpec.shortName,
+          order: internalMedSpec.order,
+          badgeColor: internalMedSpec.badgeColor
+        };
+      }
       return {
         key: spec.key,
         name: spec.name,
@@ -522,8 +557,8 @@ export async function getIpdAdmissionReport(params = {}, refresh = false) {
     // 1. Overall age group totals
     addCountToMatrix(totals, bandKey, sex, cnt);
 
-    // 2. Specialty (AdmitedUnder -> TypeOfAdmission)
-    const specMeta = resolveSpecialtyMeta(r.RawSpecialty);
+    // 2. Specialty (AdmitedUnder -> TypeOfAdmission, splitting Physicians out of General)
+    const specMeta = resolveSpecialtyMeta(r.RawSpecialty, r.DoctorDesig, r.DocId);
     let specEntry = specMap.get(specMeta.key);
     if (!specEntry) {
       specEntry = {

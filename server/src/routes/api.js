@@ -12,7 +12,7 @@ import {
   buildMonthlyWorkbookBuffer,
   buildYearlyWorkbookBuffer
 } from '../services/excelExportService.js';
-import { getIpdAdmissionReport } from '../services/ipdQueryService.js';
+import { clearIpdCache, getIpdAdmissionReport } from '../services/ipdQueryService.js';
 import { buildIpdWorkbookBuffer } from '../services/ipdExcelExportService.js';
 import { clearForeignCache, getForeignPatientReport } from '../services/foreignQueryService.js';
 import { buildForeignWorkbookBuffer } from '../services/foreignExcelExportService.js';
@@ -130,6 +130,7 @@ router.put('/config/mappings', requireAdmin, (req, res) => {
   try {
     const saved = saveMappingConfig(req.body);
     clearReportCache();
+    clearIpdCache();
     clearForeignCache();
     res.json({ ok: true, config: saved });
   } catch (err) {

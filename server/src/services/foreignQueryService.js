@@ -6,7 +6,7 @@ import {
   getSanitizedAncPrefixes,
   resolveDepartmentKey
 } from './mappingEngine.js';
-import { IPD_SPECIALTY_CATALOG } from './ipdQueryService.js';
+import { IPD_SPECIALTY_CATALOG, resolveSpecialtyMeta as resolveIpdSpecialtyMeta } from './ipdQueryService.js';
 
 // In HIS_V3_9 dbo.Atolls, atollcode = 23 is 'FOREIGN' ('Foriegners').
 export const FOREIGN_ATOLL_CODE = 23;
@@ -50,33 +50,6 @@ function isValidIsoDate(str) {
   const [y, m, d] = str.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-}
-
-function resolveIpdSpecialtyMeta(rawName) {
-  const cleaned = String(rawName || '').trim();
-  if (!cleaned) {
-    return { key: 'unspecified', name: 'Unspecified', shortName: 'Unspec.', order: 99, badgeColor: '#64748b' };
-  }
-  const lower = cleaned.toLowerCase().replace(/\s+/g, ' ');
-  for (const spec of IPD_SPECIALTY_CATALOG) {
-    if (spec.matchers.includes(lower)) {
-      return {
-        key: spec.key,
-        name: spec.name,
-        shortName: spec.shortName,
-        order: spec.order,
-        badgeColor: spec.badgeColor
-      };
-    }
-  }
-  const slug = lower.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'other';
-  return {
-    key: `custom_${slug}`,
-    name: cleaned,
-    shortName: cleaned.length > 10 ? `${cleaned.slice(0, 9)}.` : cleaned,
-    order: 50,
-    badgeColor: '#475569'
-  };
 }
 
 function normalizeCountryName(rawName) {
@@ -332,6 +305,8 @@ async function fetchForeignIpdRows(startStr, endStr) {
       MONTH(a.AdmitDate) AS MonthNum,
       DAY(a.AdmitDate)   AS DayNum,
       LTRIM(RTRIM(ISNULL(t.TypeOfAdmission, ''))) AS RawSpecialty,
+      LTRIM(RTRIM(ISNULL(a.AdmittMPID, ''))) AS DocId,
+      LTRIM(RTRIM(ISNULL(m.MPDesig, ''))) AS DoctorDesig,
       LTRIM(RTRIM(ISNULL(i.islandname, ''))) AS CountryName,
       CASE
         WHEN UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))) IN ('M', 'MALE') THEN 'M'
@@ -342,6 +317,7 @@ async function fetchForeignIpdRows(startStr, endStr) {
     INNER JOIN dbo.ptInfo p WITH (NOLOCK) ON p.ptIdxNo = a.ptIdxNo AND p.RegAtoll = @ForeignAtoll
     LEFT JOIN dbo.island i WITH (NOLOCK) ON i.islandcode = p.RegIsland
     LEFT JOIN dbo.tblIPDTypeOfAdmission t WITH (NOLOCK) ON t.TypeId = a.AdmitedUnder
+    LEFT JOIN dbo.mpInfo m WITH (NOLOCK) ON m.MPID = a.AdmittMPID
     WHERE a.AdmitDate >= @StartDT
       AND a.AdmitDate < @EndDT
     GROUP BY
@@ -350,6 +326,8 @@ async function fetchForeignIpdRows(startStr, endStr) {
       MONTH(a.AdmitDate),
       DAY(a.AdmitDate),
       LTRIM(RTRIM(ISNULL(t.TypeOfAdmission, ''))),
+      LTRIM(RTRIM(ISNULL(a.AdmittMPID, ''))),
+      LTRIM(RTRIM(ISNULL(m.MPDesig, ''))),
       LTRIM(RTRIM(ISNULL(i.islandname, ''))),
       CASE
         WHEN UPPER(LTRIM(RTRIM(ISNULL(p.Sex, 'F')))) IN ('M', 'MALE') THEN 'M'
@@ -586,7 +564,7 @@ export async function getForeignPatientReport(params = {}, refresh = false) {
     const cnt = Number(r.AdmitCount || 0);
     if (cnt <= 0) continue;
     const sex = r.Sex === 'M' ? 'M' : 'F';
-    const meta = resolveIpdSpecialtyMeta(r.RawSpecialty);
+    const meta = resolveIpdSpecialtyMeta(r.RawSpecialty, r.DoctorDesig, r.DocId);
     let spec = ipdSpecMap.get(meta.key);
     if (!spec) {
       spec = { ...meta, male: 0, female: 0, total: 0 };
